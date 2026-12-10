@@ -1,0 +1,13 @@
+Overfit check: 8 training laps, checkpoint step 2500
+loss log: 100: 0.652, 200: 0.449, 300: 0.401, 400: 0.366, 500: 0.317, 600: 0.291, 700: 0.243, 800: 0.226, 900: 0.182, 1000: 0.136, 1100: 0.127, 1200: 0.094, 1300: 0.106, 1400: 0.088, 1500: 0.089, 1600: 0.074, 1700: 0.092, 1800: 0.086, 1900: 0.086, 2000: 0.076, 2100: 0.076, 2200: 0.070, 2300: 0.076, 2400: 0.076, 2500: 0.073
+
+  ALO Aston Martin 2026 Spielberg Race: speed RMSE to own target 4.0 km/h, to closest other target 61.6; lap time error 0.08 s; realism raw 0.566, post-processed 0.988
+  GAS Alpine 2023 Miami Race: speed RMSE to own target 3.3 km/h, to closest other target 67.1; lap time error 0.44 s; realism raw 0.535, post-processed 0.996
+  HAD Red Bull Racing 2026 Spa-Francorchamps Race: speed RMSE to own target 4.9 km/h, to closest other target 91.2; lap time error 1.04 s; realism raw 0.609, post-processed 0.980
+  STR Aston Martin 2025 Baku Race: speed RMSE to own target 4.3 km/h, to closest other target 11.2; lap time error 0.37 s; realism raw 0.574, post-processed 0.969
+  BOR Kick Sauber 2025 Montreal Race: speed RMSE to own target 3.1 km/h, to closest other target 13.6; lap time error 0.69 s; realism raw 0.809, post-processed 0.992
+  RUS Mercedes 2023 Singapore Race: speed RMSE to own target 5.2 km/h, to closest other target 89.4; lap time error 1.24 s; realism raw 0.512, post-processed 0.973
+  PIA McLaren 2024 Baku Race: speed RMSE to own target 4.7 km/h, to closest other target 10.5; lap time error 0.55 s; realism raw 0.824, post-processed 0.988
+  HUL Haas F1 Team 2024 Montreal Race: speed RMSE to own target 5.6 km/h, to closest other target 12.0; lap time error 0.63 s; realism raw 0.625, post-processed 0.992
+
+mean speed RMSE: own target 4.4 km/h, closest other 44.6 km/h
