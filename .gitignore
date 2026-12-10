@@ -1,5 +1,30 @@
+# Python
 .venv/
+venv/
 __pycache__/
-cache/
+*.pyc
+.ipynb_checkpoints/
+
+# Secrets
+.env
+
+# Data and caches (raw F1 data is not published)
 data/
+cache/
+.fastf1/
+f1_cache/
+
+# Training outputs
+checkpoints/
+runs/
+*.pt
+*.ckpt
+*.safetensors
+*.onnx
+
+# Logs and OS files
 *.log
+.DS_Store
+
+# Local working notes
+HANDOFF.md
