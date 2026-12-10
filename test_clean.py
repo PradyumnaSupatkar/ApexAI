@@ -1,13 +1,13 @@
 """CPU checks for clean.py. Plain script (pytest is not installed); also runs under pytest.
 
-  set CUDA_VISIBLE_DEVICES= & .venv\\Scripts\\python test_clean.py
+  .venv\\Scripts\\python test_clean.py
 """
 from __future__ import annotations
 
 import os
 import tempfile
 
-os.environ["CUDA_VISIBLE_DEVICES"] = ""  # CPU only
+os.environ["CUDA_VISIBLE_DEVICES"] = "-1"  # CPU only (an empty value is dropped on Windows)
 
 import numpy as np
 import pandas as pd

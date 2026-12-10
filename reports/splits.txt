@@ -1,0 +1,28 @@
+Splits over clean dry laps
+
+             laps  sessions  drivers
+split                               
+train       67671       156       31
+val         10989        24       29
+test         4493        46        4
+quarantine   3626        45        4
+
+Validation sessions: 2023_Interlagos_Race, 2023_Miami_Qualifying, 2023_Monza_Race, 2023_Singapore_Qualifying, 2023_Spielberg_Race, 2023_Suzuka_Qualifying, 2024_Jeddah_Race, 2024_Lusail_Qualifying, 2024_Miami_Race, 2024_Monte-Carlo_Qualifying, 2024_Spielberg_Race, 2024_Zandvoort_Qualifying, 2025_Catalunya_Qualifying, 2025_Jeddah_Race, 2025_Las-Vegas_Race, 2025_Mexico-City_Race, 2025_Silverstone_Qualifying, 2025_Suzuka_Qualifying, 2026_Austin_Race, 2026_Kuala-Lumpur_Race, 2026_Melbourne_Qualifying, 2026_Montreal_Qualifying, 2026_Singapore_Qualifying, 2026_Suzuka_Race
+
+Test pairs (laps, qualifying laps, circuits):
+  HAM x Ferrari 2025: 1,170 laps,  119 qualifying, 24 circuits
+  SAI x Williams 2025: 1,083 laps,  112 qualifying, 24 circuits
+  OCO x Haas F1 Team 2025: 1,183 laps,   83 qualifying, 24 circuits
+  HUL x Kick Sauber 2025: 1,057 laps,   84 qualifying, 24 circuits
+Quarantined (not used for training or validation):
+  HAM x Ferrari 2026: 1,029 laps
+  SAI x Williams 2026:   935 laps
+  OCO x Haas F1 Team 2026:   761 laps
+  HUL x Audi 2026:   901 laps
+Train laps of the test drivers in other cars:
+  HAM: Mercedes 2023 944, Mercedes 2024 961
+  SAI: Ferrari 2023 931, Ferrari 2024 1060
+  OCO: Alpine 2023 798, Alpine 2024 872
+  HUL: Haas F1 Team 2023 940, Haas F1 Team 2024 976
+
+Lawson/Tsunoda (Red Bull <-> Racing Bulls, 2025) is not a test pair: two races only. Their laps stay in train/val.
