@@ -57,6 +57,10 @@ matching his real pole time; integrated lap length 5,378 m vs. 5,412 m official 
 | `openf1.py` | Rate-limited OpenF1 client with JSON cache |
 | `extract.py` | One session → `data/processed/<year>_<circuit>_<session>.{npz,csv}` |
 | `build_dataset.py` | All qualifying and race sessions for 2023–2026 |
+| `audit.py` | Dataset audit: sessions, laps per driver-team pair, failures, lap-length outliers → `reports/audit.txt` |
+| `clean.py` | Lap filters, wet/dry split, normalisation, lateral offset from a per-circuit reference line → `data/clean/` |
+| `test_clean.py` | CPU checks for `clean.py`, including real pole times for three 2023 sessions |
+| `reports/` | Text reports from the audit and the cleaning run |
 | `figures/` | Sanity-check plots |
 | `v1/` | The v1 Streamlit app |
 
