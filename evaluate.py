@@ -242,7 +242,10 @@ def summary(res, a, ck, unknown, n_cases, secs) -> str:
               "Negative = the model is closer to the driver's real lap; 'wins' = share of cases where it is.\n")
     out.write(paired_block(r, primary) + "\n\n")
     out.write("Style: within-car judge, mean P(test driver) between the test driver and the new teammate\n"
-              "(0.5 = can't tell; the real laps show how far the judge can separate the two at all)\n")
+              "Read the model against the two real-lap columns, not against 0.5: on real 2025 laps the judge\n"
+              "leans to the test driver (it calls most of the teammate's laps the test driver's too; balanced\n"
+              "accuracy about 0.58, reports/teammate_judge.txt). A model lap that carries the driver's style\n"
+              "should score near the driver's real lap and above the teammate's.\n")
     out.write(judge_block(r if len(r) else res, [primary]) + "\n\n")
 
     methods = [m for m in baselines.METHODS + models if m in set(r["method"])]

@@ -104,39 +104,60 @@ real laps (`reports/overfit_check.txt`, `figures/overfit_samples.png`).
 
 Every held-out pair is scored per circuit and session type (172 cases with all baselines).
 Each method is reduced to one representative lap, the fastest in qualifying and the median
-lap in the race, and compared with the driver's real representative lap (`metrics.py`):
+lap in the race, and compared with the driver's real representative lap (`metrics.py`).
 
-- lap-time error (from the speed profile) and percentage;
-- RMSE along the lap for speed, throttle, brake and lateral offset;
-- braking-point error (metres) and apex-speed error (km/h) at the main corners;
-- realism: share of points that are physically plausible (value ranges, integer gears,
-  gear steps, no full throttle with full brake, RPM/speed ratio inside the band for the gear).
+**Headline metrics:** lap-time error (from the speed profile), and at the main corners the
+braking-point error (metres) and apex-speed error (km/h). Each is a mean over cases with a
+95% bootstrap interval (10,000 resamples of cases). Cases of one driver are correlated (same
+car, same season), so the intervals are somewhat optimistic.
+
+**Secondary:** RMSE along the lap for speed, throttle, brake and lateral offset, and realism
+(the share of physically plausible points: value ranges, integer gears, gear steps, no full
+throttle with full brake, RPM/speed ratio inside the band for the gear). Speed RMSE is not a
+headline metric: the blend baseline is only 0.3 km/h from the noise floor, and RMSE rewards
+averaged, smoothed laps over realistic ones.
 
 **Baselines without a neural network** (`baselines.py`, `reports/baselines.txt`), all
-sessions, mean over 172 cases:
+sessions, mean [95% CI] over 172 cases:
 
-| Method | Lap time error (s) | Speed RMSE (km/h) | Throttle RMSE (%) | Brake RMSE (%) | Braking point (m) | Apex speed (km/h) |
-|---|---|---|---|---|---|---|
-| nearest real lap: the driver, old car | 1.27 | 9.38 | 12.90 | 18.66 | 23.4 | 5.30 |
-| car only: the teammate, new car | 0.51 | 8.41 | 12.55 | 18.51 | 24.4 | 4.40 |
-| blend of the two | 0.67 | 7.52 | 10.78 | 16.05 | 23.8 | 4.23 |
-| *noise floor: another lap of the same driver and car* | *0.22* | *7.22* | *11.24* | *17.31* | *20.4* | *3.29* |
+| Method | Lap time error (s) | Braking point error (m) | Apex speed error (km/h) |
+|---|---|---|---|
+| nearest real lap: the driver, old car | 1.27 [1.10, 1.45] | 23.4 [20.2, 27.1] | 5.30 [4.81, 5.84] |
+| car only: the new teammate, same car | 0.51 [0.44, 0.58] | 24.4 [20.8, 28.8] | 4.40 [3.76, 5.46] |
+| blend of the two | 0.67 [0.57, 0.76] | 23.8 [19.4, 29.1] | 4.23 [3.56, 5.11] |
+| *noise floor: another lap of the same driver and car* | *0.22 [0.17, 0.27]* | *20.4 [17.7, 23.7]* | *3.29 [2.88, 3.93]* |
 
-The car explains more lap time than the driver. Averaging laps lowers RMSE without being a
-realistic lap (blend beats the noise floor on speed RMSE), so RMSE alone is not enough.
+The car explains more lap time than the driver. Corner errors barely separate the baselines:
+their intervals overlap each other and sit close to the noise floor, so lap time is the metric
+that separates methods, and the corner metrics mainly check that a method is no worse than
+real laps.
 
-**Driver-ID judge** (`classifier.py`, reports in `reports/classifier*.txt`): a 1D CNN
-(0.44M parameters) that names the driver of a lap from speed, throttle, brake and lateral
-offset minus the session's mean lap. On unseen validation sessions it is right 48% of the
-time (top-3 75%; about 20 drivers per session). On the held-out transfers, real laps in the
-new car, it recognises Ocon (33%) and Hülkenberg (18%) but almost never Hamilton or Sainz:
-it mistakes them for their new teammates, so part of what it learnt is the car. A variant
-with an adversarial team head (gradient reversal) forgets more of the car: validation 41%,
-transfers 19% top-1 (Hamilton 2%, Sainz 3%, Ocon 48%, Hülkenberg 21%). That variant is the
-judge for generated laps, and its weakness on Hamilton and Sainz is reported, not hidden.
+**Main result: the model against car_only, pair by pair.** car_only is the new teammate's lap
+in the same car: the right car with the wrong driver, and the strongest baseline on lap time.
+A model that only learnt the car would at best tie it. `evaluate.py` compares the model with
+car_only on the same cases (paired bootstrap of the difference in each headline metric, plus
+the share of cases the model wins), for each of the four pairs and overall. The guidance value
+for this result is fixed in advance (w = 1); other values are reported as a sensitivity check.
 
-`evaluate.py` generates 16 ghost laps per case at the target lap's conditions and scores them
-exactly like the baselines, plus the judge's rank of the intended driver.
+**Style judge: within-car teammate classifier** (`teammate_judge.py`,
+`reports/teammate_judge.txt`). A judge that names one of 31 drivers can recognise the car
+instead of the driver: the first version (`classifier.py`) called Hamilton's real Ferrari laps
+"Leclerc" and Sainz's Williams laps "Albon". The judge therefore only ever chooses between
+drivers of the same car in the same session (Hamilton vs Russell on Mercedes laps, Leclerc vs
+Sainz on Ferrari laps, ...), so the car carries no signal. For the test it chooses Hamilton vs
+Leclerc on Ferrari 2025 laps, Sainz vs Albon, Ocon vs Bearman and Hülkenberg vs Bortoleto.
+Neither driver's laps in those cars were used to train it, and those pairs were never trained
+directly.
+
+- Validation sessions: 75.7% correct (chance 50%).
+- Real 2025 laps in the new cars: balanced accuracy 0.55–0.59 per pair (mean 0.575). The judge
+  leans towards the test driver: it recognises 78–100% of the test drivers' laps but also
+  calls 68–85% of the teammates' laps theirs. The likely reason is that the test drivers are
+  veterans with more training laps than their 2025 teammates.
+
+So the judge is weak and biased, and a generated lap is read against the real laps: it should
+score near the driver's real lap and above the teammate's real lap (the car_only lap), not
+just above 0.5. `evaluate.py` judges all 16 samples per case.
 
 ### 3D viewer
 
@@ -156,8 +177,9 @@ offset. No F1 or team logos, colours or liveries. See `viewer/README.md`.
   Race laps vary because of them, and the model can only average over it.
 - Four test pairs, 24 circuits each. That is enough to compare methods, not to make claims about
   drivers in general.
-- The driver-ID judge does not recognise Hamilton or Sainz in their new cars even from real
-  laps, so for those two it cannot confirm style transfer.
+- The style judge separates the test drivers from their new teammates only weakly on real laps
+  (balanced accuracy about 0.58) and leans towards the test driver, so it can support a style
+  claim but not prove one.
 - Lap times come from the speed profile over the integrated lap length, not from timing.
 
 ### Files
@@ -173,7 +195,8 @@ offset. No F1 or team logos, colours or liveries. See `viewer/README.md`.
 | `data.py` | Dataset class, vocabularies, condition encoding, guidance dropout |
 | `metrics.py` | Lap-time, channel, corner and realism metrics |
 | `baselines.py` | No-NN baselines on the test pairs → `reports/baselines.txt` |
-| `classifier.py` | Driver-ID judge → `reports/classifier*.txt` |
+| `classifier.py` | 31-way driver-ID classifier (first judge; partly identifies the car) → `reports/classifier*.txt` |
+| `teammate_judge.py` | Within-car teammate judge, the style judge → `reports/teammate_judge.txt` |
 | `diffusion.py` | The conditional diffusion transformer, sampler, guidance |
 | `train.py` | Training with EMA, validation loss, checkpoints, resume, clean stop |
 | `overfit_check.py` | Smoke test on a handful of laps |
@@ -190,6 +213,7 @@ python -m venv --system-site-packages .venv
 .venv\Scripts\python clean.py
 .venv\Scripts\python splits.py
 .venv\Scripts\python baselines.py
+.venv\Scripts\python teammate_judge.py
 .venv\Scripts\python train.py --device cuda --steps 60000 --batch 128 --amp --every 1000 --out checkpoints/dit
 .venv\Scripts\python evaluate.py --device cuda --ckpt checkpoints/dit/best.pt --guidance 1 2 3 --viewer
 ```
@@ -199,7 +223,7 @@ python -m venv --system-site-packages .venv
 | Step | State |
 |---|---|
 | Dataset, cleaning, splits | done |
-| Metrics, baselines, driver-ID judge | done |
+| Metrics with bootstrap intervals, baselines, within-car style judge | done |
 | Diffusion model, overfit test | done |
 | 3D viewer with real laps | done |
 | Diffusion training | in progress (RTX 3050 Laptop, 4 GB) |
