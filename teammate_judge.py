@@ -18,6 +18,15 @@ both drivers give a fair check of the judge before it scores generated laps. The
 (test driver, new teammate) was never trained directly: the judge compares styles that it
 learnt in other cars, which is the same transfer the generative model has to make.
 
+Balancing: inside each car-session group every lap is weighted so that each driver of the
+group carries the same total weight (a driver with more laps in that session does not dominate).
+
+Calibration, per pair: z = log P(test driver) - log P(teammate). The threshold tau is the median
+z of the teammate's real 2025 laps in those sessions, so the calibrated P = sigmoid(z - tau)
+calls exactly half of the teammate's laps theirs. Only the teammate's laps are used (not the
+test driver's). The judge's quality is the balanced accuracy at that threshold,
+0.5 * (share of the test driver's laps above tau + 0.5), plus the threshold-free AUC.
+
 Inputs and network are those of classifier.py (speed, throttle, brake, lateral minus the
 session mean lap; 1D CNN with a circuit embedding). Only the loss is restricted to teammates.
 
@@ -57,6 +66,30 @@ def candidate_mask(d: pd.DataFrame, rows: np.ndarray, pool: pd.DataFrame, vocab:
         for c in sets.get((tag, ts), set()) | {drv}:
             m[i, vocab.stoi.get(c, 0)] = True
     return m
+
+
+def balance_weights(d: pd.DataFrame, rows: np.ndarray) -> torch.Tensor:
+    """Per-lap weights: inside each (session, car) group, each driver gets the same total weight;
+    mean weight 1."""
+    sub = d.iloc[rows][["tag", "team_season", "driver"]]
+    n_drv = sub.groupby(["tag", "team_season", "driver"])["driver"].transform("size").to_numpy(float)
+    n_grp = sub.groupby(["tag", "team_season"])["driver"].transform("size").to_numpy(float)
+    k = sub.groupby(["tag", "team_season"])["driver"].transform("nunique").to_numpy(float)
+    w = n_grp / (k * n_drv)
+    return torch.from_numpy(w / w.mean()).float()
+
+
+def pair_logit(p: torch.Tensor, target: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+    """log P(target) - log P(any other candidate), from candidate-restricted probabilities."""
+    pt = p.gather(1, target[:, None])[:, 0].clamp(1e-7, 1 - 1e-7)
+    return torch.log(pt) - torch.log1p(-pt)
+
+
+def auc(pos: np.ndarray, neg: np.ndarray) -> float:
+    """P(score of a random positive > score of a random negative), ties count half."""
+    allv = np.concatenate([pos, neg])
+    ranks = pd.Series(allv).rank().to_numpy()
+    return float((ranks[:len(pos)].sum() - len(pos) * (len(pos) + 1) / 2) / (len(pos) * len(neg)))
 
 
 def masked_logits(model, x, circ, mask):
@@ -113,6 +146,8 @@ def main():
     if a.subset:
         p = np.random.default_rng(0).permutation(len(tr))[:a.subset]
         tr, M_tr = tr[p], M_tr[torch.from_numpy(p)]
+    W_tr = balance_weights(d, tr)
+    W_va = balance_weights(d, va)
 
     tf = transfer_rows(d)
     te = d.index.get_indexer(tf.index)
@@ -134,53 +169,68 @@ def main():
             rows = trt[b]
             xb = X[rows] + 0.05 * torch.randn_like(X[rows])
             logits = masked_logits(model, xb.to(dev), circ[rows].to(dev), M_tr[b].to(dev))
-            loss = F.cross_entropy(logits, y[rows].to(dev))
+            wb = W_tr[b].to(dev)
+            loss = (F.cross_entropy(logits, y[rows].to(dev), reduction="none") * wb).sum() / wb.sum()
             opt.zero_grad()
             loss.backward()
             opt.step()
             sched.step()
             tot, n = tot + loss.item() * len(b), n + len(b)
         p = probs(model, X[va].to(dev), circ[va].to(dev), M_va.to(dev)).cpu()
-        acc = (p.argmax(1) == y[va]).float().mean()
-        line = f"epoch {ep + 1}: train loss {tot / n:.3f}, val within-car accuracy {acc:.3f}  ({(time.time() - t0) / 60:.1f} min)"
+        ok = (p.argmax(1) == y[va]).float()
+        acc = (ok * W_va).sum() / W_va.sum()
+        line = f"epoch {ep + 1}: train loss {tot / n:.3f}, val within-car balanced accuracy {acc:.3f}  ({(time.time() - t0) / 60:.1f} min)"
         print(line, flush=True)
         log.append(line)
         if (time.time() - t0) / 60 > a.max_minutes:
             log.append("stopped early: time limit")
             break
 
+    p = probs(model, X[te].to(dev), circ[te].to(dev), M_te.to(dev)).cpu()
+    test_ids = torch.from_numpy(v["driver"].encode(tf["pair"]))
+    z = pair_logit(p, test_ids, M_te).numpy()                  # log P(test driver) - log P(teammate)
+    tf = tf.assign(z=z)
+    calib, rows_q = {}, []
+    for drv, g in tf.groupby("pair", sort=False):
+        own, mate = g[g["driver"] == drv], g[g["driver"] != drv]
+        tau = float(np.median(mate["z"]))
+        calib[drv] = tau
+        tpr = float((own["z"] > tau).mean())
+        raw = 0.5 * ((own["z"] > 0).mean() + (mate["z"] <= 0).mean())
+        rows_q.append({"pair": drv, "mate": mate["driver"].mode().iloc[0], "team": g["team"].iloc[0], "tau": tau,
+                       "own_raw": float((own["z"] > 0).mean()), "mate_raw": float((mate["z"] <= 0).mean()),
+                       "raw_bal": raw, "tpr": tpr, "bal": 0.5 * (tpr + 0.5),
+                       "auc": auc(own["z"].to_numpy(), mate["z"].to_numpy()), "n_own": len(own), "n_mate": len(mate)})
+
     os.makedirs(os.path.dirname(CKPT), exist_ok=True)
     torch.save({"model": model.state_dict(), "vocab_driver": v["driver"].itos, "vocab_circuit": v["circuit"].itos,
-                "vocab_team": v["team_season"].itos}, CKPT)
+                "vocab_team": v["team_season"].itos, "calibration": calib}, CKPT)
 
     out = io.StringIO()
-    out.write("Within-car teammate judge\n")
+    out.write("Within-car teammate judge (balanced per car-session, calibrated per pair)\n")
     out.write(f"{n_par:,} parameters (classifier.py network); softmax over the drivers of the same car in the same "
               f"session only; inputs {', '.join(classifier.STYLE)} minus the session mean lap; CPU\n")
     out.write(f"training laps {len(tr):,} (train laps whose car had another train driver in that session), "
-              f"validation laps {len(va):,}\n")
+              f"validation laps {len(va):,}; loss weighted so each driver of a car-session has equal weight\n")
     out.write("largest groups of train laps dropped (no teammate in that session): "
               + ", ".join(f"{k} {n}" for k, n in dropped.head(6).items()) + "\n\n")
     out.write("\n".join(log) + "\n\n")
     p = probs(model, X[va].to(dev), circ[va].to(dev), M_va.to(dev)).cpu()
-    out.write(f"Validation (unseen sessions, teammates seen in training): within-car accuracy "
-              f"{(p.argmax(1) == y[va]).float().mean():.3f} (chance about 0.5)\n\n")
-
-    p = probs(model, X[te].to(dev), circ[te].to(dev), M_te.to(dev)).cpu()
-    correct = (p.argmax(1) == y[te]).numpy()
-    tf = tf.assign(correct=correct)
-    out.write("Held-out transfers: real 2025 laps in the new car, the test driver vs the new teammate.\n"
-              "Neither driver's laps in that car were used for training; the pair was never trained.\n")
-    rows = []
-    for drv, g in tf.groupby("pair", sort=False):
-        own, mate = g[g["driver"] == drv], g[g["driver"] != drv]
-        mate_name = mate["driver"].mode().iloc[0] if len(mate) else "?"
-        bal = 0.5 * (own["correct"].mean() + mate["correct"].mean())
-        rows.append(bal)
-        out.write(f"  {drv} vs {mate_name} ({g['team'].iloc[0]} 2025): {drv} laps recognised "
-                  f"{own['correct'].mean():.3f} (n={len(own)}), {mate_name} laps {mate['correct'].mean():.3f} "
-                  f"(n={len(mate)}), balanced accuracy {bal:.3f}\n")
-    out.write(f"  mean balanced accuracy over the four pairs: {np.mean(rows):.3f}\n")
+    ok = (p.argmax(1) == y[va]).float()
+    out.write(f"Validation (unseen sessions, teammates seen in training): within-car balanced accuracy "
+              f"{(ok * W_va).sum() / W_va.sum():.3f} (chance 0.5)\n\n")
+    out.write("Held-out transfers: real 2025 laps in the new car, test driver vs new teammate. Neither driver's\n"
+              "laps in that car were used for training; the pair was never trained.\n"
+              "Calibration: tau = median z of the teammate's laps (z = log P(test driver) - log P(teammate)), so\n"
+              "half the teammate's laps score as the teammate. Quality = balanced accuracy at tau\n"
+              "= 0.5 * (share of the test driver's laps above tau + 0.5); AUC is threshold-free.\n")
+    for q in rows_q:
+        out.write(f"  {q['pair']} vs {q['mate']} ({q['team']} 2025): uncalibrated: {q['pair']} laps recognised "
+                  f"{q['own_raw']:.3f}, {q['mate']} laps {q['mate_raw']:.3f}, balanced {q['raw_bal']:.3f}\n"
+                  f"      calibrated (tau {q['tau']:+.2f}): {q['pair']} laps above tau {q['tpr']:.3f} "
+                  f"(n={q['n_own']}), balanced accuracy {q['bal']:.3f}; AUC {q['auc']:.3f} (n={q['n_mate']} teammate laps)\n")
+    out.write(f"  mean over the four pairs: calibrated balanced accuracy {np.mean([q['bal'] for q in rows_q]):.3f}, "
+              f"AUC {np.mean([q['auc'] for q in rows_q]):.3f}\n")
     text = out.getvalue()
     print(text)
     with open(REPORT, "w", encoding="utf-8") as f:

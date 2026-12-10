@@ -78,8 +78,10 @@ def load_judge(dev):
 
 
 def judge_p(judge, ck, laps: np.ndarray, tags, circuits, candidates, drivers, means: dict, dev) -> np.ndarray:
-    """P(intended driver) from the within-car judge, choosing only among `candidates` (per lap: the
-    test driver and the new teammate). NaN where there is no teammate to compare with."""
+    """Calibrated P(intended driver) from the within-car judge, choosing only among `candidates`
+    (per lap: the test driver and the new teammate): sigmoid(z - tau) with z = log P(driver) -
+    log P(others) and tau the pair's calibration (teammate's real 2025 laps at 0.5).
+    NaN where there is no teammate to compare with."""
     x = laps[:, :, classifier.STYLE_IDX] - np.stack([means[t] for t in tags])
     x = torch.from_numpy((x / np.array([0.05, 0.15, 0.15, 0.1], np.float32)).astype(np.float32)).to(dev)
     dv = {t: i for i, t in enumerate(ck["vocab_driver"])}
@@ -90,7 +92,9 @@ def judge_p(judge, ck, laps: np.ndarray, tags, circuits, candidates, drivers, me
         for c in cands:
             mask[i, dv.get(c, 0)] = True
     y = torch.tensor([dv.get(dr, 0) for dr in drivers], device=dev)
-    p = teammate_judge.probs(judge, x, circ, mask).gather(1, y[:, None])[:, 0].cpu().numpy()
+    z = teammate_judge.pair_logit(teammate_judge.probs(judge, x, circ, mask), y, mask).cpu().numpy()
+    tau = np.array([ck.get("calibration", {}).get(dr, 0.0) for dr in drivers])
+    p = 1 / (1 + np.exp(-(z - tau)))
     p[[len(c) < 2 for c in candidates]] = np.nan
     return p
 
@@ -242,10 +246,9 @@ def summary(res, a, ck, unknown, n_cases, secs) -> str:
               "Negative = the model is closer to the driver's real lap; 'wins' = share of cases where it is.\n")
     out.write(paired_block(r, primary) + "\n\n")
     out.write("Style: within-car judge, mean P(test driver) between the test driver and the new teammate\n"
-              "Read the model against the two real-lap columns, not against 0.5: on real 2025 laps the judge\n"
-              "leans to the test driver (it calls most of the teammate's laps the test driver's too; balanced\n"
-              "accuracy about 0.58, reports/teammate_judge.txt). A model lap that carries the driver's style\n"
-              "should score near the driver's real lap and above the teammate's.\n")
+              "Calibrated per pair so that half of the teammate's real 2025 laps score below 0.5; the judge's\n"
+              "quality is in reports/teammate_judge.txt. Read the model against the two real-lap columns: a lap\n"
+              "with the driver's style should score near the driver's real lap and above the teammate's.\n")
     out.write(judge_block(r if len(r) else res, [primary]) + "\n\n")
 
     methods = [m for m in baselines.METHODS + models if m in set(r["method"])]

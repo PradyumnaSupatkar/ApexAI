@@ -132,6 +132,16 @@ their intervals overlap each other and sit close to the noise floor, so lap time
 that separates methods, and the corner metrics mainly check that a method is no worse than
 real laps.
 
+Braking points and apexes are located between grid points (the linear crossing of the brake
+threshold, a parabola through the minimum), so they are not limited to the grid spacing of
+about 20 m. That moved the noise floor only from 20.4 to 21.0 m, so the grid was not the
+limit. On same-driver lap pairs the median error per corner is 10 m and the mean 20 m: about 7%
+of corners are off by more than 50 m because the braking zone is ambiguous (a dab of brake, a
+different brake run). The source limits it too: at a typical braking speed of 264 km/h one raw
+OpenF1 sample (3.7 Hz) covers 20 m. Medians over corners (in the reports as secondary metrics)
+lower the levels but do not separate the baselines either: differences between drivers at
+single corners are below what this data can measure.
+
 **Main result: the model against car_only, pair by pair.** car_only is the new teammate's lap
 in the same car: the right car with the wrong driver, and the strongest baseline on lap time.
 A model that only learnt the car would at best tie it. `evaluate.py` compares the model with
@@ -149,15 +159,26 @@ Leclerc on Ferrari 2025 laps, Sainz vs Albon, Ocon vs Bearman and Hülkenberg vs
 Neither driver's laps in those cars were used to train it, and those pairs were never trained
 directly.
 
-- Validation sessions: 75.7% correct (chance 50%).
-- Real 2025 laps in the new cars: balanced accuracy 0.55–0.59 per pair (mean 0.575). The judge
-  leans towards the test driver: it recognises 78–100% of the test drivers' laps but also
-  calls 68–85% of the teammates' laps theirs. The likely reason is that the test drivers are
-  veterans with more training laps than their 2025 teammates.
+Training is balanced (inside each car-session group every driver carries the same weight),
+and each test pair is calibrated: an offset on the judge's log-odds puts half of the new
+teammate's real 2025 laps on each side of 0.5. The calibration uses only the teammate's laps,
+never the test driver's. Without it the judge leans heavily towards the test drivers (it called
+65–88% of the teammates' laps theirs), probably because they are veterans with far more
+training laps than their 2025 teammates.
 
-So the judge is weak and biased, and a generated lap is read against the real laps: it should
-score near the driver's real lap and above the teammate's real lap (the car_only lap), not
-just above 0.5. `evaluate.py` judges all 16 samples per case.
+| Pair | Balanced accuracy (calibrated) | AUC |
+|---|---|---|
+| Hamilton vs Leclerc, Ferrari 2025 | 0.62 | 0.69 |
+| Sainz vs Albon, Williams 2025 | 0.64 | 0.72 |
+| Ocon vs Bearman, Haas 2025 | 0.72 | 0.87 |
+| Hülkenberg vs Bortoleto, Sauber 2025 | 0.56 | 0.61 |
+| mean | 0.64 | 0.72 |
+
+On validation sessions (teammates it was trained on) it is right 75% of the time (balanced;
+chance 50%). With the threshold at the teammate's median, balanced accuracy cannot exceed 0.75,
+so AUC is the threshold-free measure. The judge is useful but weak, so a generated lap is read
+against real laps: it should score near the driver's real lap and above the teammate's real
+lap (the car_only lap). `evaluate.py` judges all 16 samples per case.
 
 ### 3D viewer
 
@@ -177,9 +198,9 @@ offset. No F1 or team logos, colours or liveries. See `viewer/README.md`.
   Race laps vary because of them, and the model can only average over it.
 - Four test pairs, 24 circuits each. That is enough to compare methods, not to make claims about
   drivers in general.
-- The style judge separates the test drivers from their new teammates only weakly on real laps
-  (balanced accuracy about 0.58) and leans towards the test driver, so it can support a style
-  claim but not prove one.
+- The style judge separates the test drivers from their new teammates only moderately on real
+  laps (calibrated balanced accuracy 0.56–0.72, AUC 0.61–0.87), so it can support a style claim
+  but not prove one. Corner-level metrics cannot separate drivers at this data resolution.
 - Lap times come from the speed profile over the integrated lap length, not from timing.
 
 ### Files
