@@ -9,13 +9,15 @@ from __future__ import annotations
 import os
 import sys
 
-THREADS = 4
+# 4 by default, so a run of another project keeps its cores; APEX_THREADS overrides it
+# (e.g. APEX_THREADS=14 on this 16-thread laptop when it is free; leave a couple for a GPU job).
+THREADS = int(os.environ.get("APEX_THREADS", "4"))
 WANTS_CUDA = any(a == "--device=cuda" for a in sys.argv) or any(
     a == "--device" and i + 1 < len(sys.argv) and sys.argv[i + 1] == "cuda" for i, a in enumerate(sys.argv))
 
 if not WANTS_CUDA:
     os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
-os.environ.setdefault("OMP_NUM_THREADS", str(THREADS))
+os.environ["OMP_NUM_THREADS"] = str(THREADS)
 
 import torch  # noqa: E402
 
