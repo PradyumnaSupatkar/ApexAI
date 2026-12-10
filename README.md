@@ -29,10 +29,10 @@ onwards. Car data and position arrive at roughly 3.7 Hz.
 
 Each timed lap is resampled to 256 points spaced evenly by distance (distance from
 integrating speed), with 9 channels: speed, throttle, brake, gear, rpm, drs, x, y, z.
-One session is about 0.7 MB on disk (qualifying).
+One session is about 1.3 MB on disk (qualifying, float32). Per-lap weather (rain, track and air temperature) and speed-trap readings are stored too; race-control messages are cached for flag filtering.
 
 Sanity check, 2023 Bahrain qualifying: Verstappen's fastest extracted lap is 1:29.708,
-matching his real pole time; integrated lap length 5,353 m vs. 5,412 m official (-1%).
+matching his real pole time; integrated lap length 5,378 m vs. 5,412 m official (-0.6%).
 
 | File | Purpose |
 |---|---|
