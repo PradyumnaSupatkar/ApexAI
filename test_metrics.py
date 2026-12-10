@@ -1,0 +1,69 @@
+"""CPU checks for metrics.py on real laps.   .venv\\Scripts\\python test_metrics.py"""
+from __future__ import annotations
+
+import numpy as np
+
+import data
+import metrics
+
+_cache = {}
+
+
+def sample(n=2000, seed=0):
+    if n not in _cache:
+        idx = data.load_split("train").sample(n, random_state=seed).reset_index(drop=True)
+        _cache[n] = (idx, data.load_laps(idx))
+    return _cache[n]
+
+
+def bands():
+    idx, laps = sample()
+    return metrics.fit_bands(laps)
+
+
+def test_profile_time_matches_real_lap_time():
+    idx, laps = sample()
+    t = np.array([metrics.profile_time(metrics.phys(l)["speed"], L) for l, L in zip(laps, idx["lap_length_m"])])
+    err = 100 * np.abs(t - idx["lap_time"]) / idx["lap_time"]
+    assert np.median(err) < 1.0 and np.percentile(err, 95) < 2.5, (np.median(err), np.percentile(err, 95))
+
+
+def test_identical_and_shifted():
+    idx, laps = sample()
+    a, L = laps[0], float(idx["lap_length_m"][0])
+    m = metrics.compare(a, a, L, bands())
+    assert m["lap_time_s"] == 0 and m["rmse_speed"] == 0 and m["braking_point_m"] == 0 and m["apex_speed_kmh"] == 0
+    b = a.copy()
+    b[:, 0] += 10 / metrics.SCALE["speed"]
+    assert abs(metrics.channel_rmse(b, a)["rmse_speed"] - 10) < 1e-3
+    c = a.copy()
+    c[:, 2] = np.roll(a[:, 2], -3)            # brake 3 points earlier
+    e = metrics.corner_errors(c, a, L)
+    assert abs(e["braking_point_m"] - 3 * L / 255) < 0.5 * L / 255 + 1e-6, e
+
+
+def test_corners_are_plausible():
+    idx, laps = sample()
+    n = {}
+    for circ in ("Monza", "Monte Carlo", "Spielberg"):
+        rows = np.where(idx["circuit"] == circ)[0]
+        assert len(rows), circ
+        n[circ] = int(np.median([len(metrics.main_corners(metrics.phys(laps[r])["speed"])) for r in rows]))
+    # Monza: T1, T4, Lesmo 1-2, Ascari, Parabolica; Monaco: many slow corners; Austria: T1, T3, T4 ...
+    assert 4 <= n["Monza"] <= 8 and n["Monte Carlo"] >= 8 and 3 <= n["Spielberg"] <= 8, n
+
+
+def test_realism_real_vs_noise():
+    idx, laps = sample()
+    b = bands()
+    real = np.mean([metrics.realism(l, b)["realism"] for l in laps[:300]])
+    rng = np.random.default_rng(0)
+    noise = np.mean([metrics.realism(rng.uniform(0, 1, l.shape).astype(np.float32), b)["realism"] for l in laps[:50]])
+    assert real > 0.95 and noise < 0.3, (real, noise)
+
+
+if __name__ == "__main__":
+    for name, fn in list(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            fn()
+            print(f"ok  {name}")

@@ -1,0 +1,152 @@
+"""Metrics for comparing a predicted lap with a real one. Used for baselines and the model.
+
+Laps are in the normalised form of data/clean ([256, 7], channels clean.NORM_CHANNELS); the
+functions convert to physical units. Points are evenly spaced in distance along the lap, so
+point i is at distance i / 255 * lap_length.
+
+  lap_time_error       |t(pred) - t(true)|, both from integrating the speed profile over the
+                       same lap length, so it measures speed, not distance noise
+  channel_rmse         RMSE along the lap: speed (km/h), throttle (%), brake (%), lateral (m)
+  corner_errors        at the main corners of the real lap (speed minima after a drop of at
+                       least MIN_DROP km/h): braking point (m) and apex (minimum) speed (km/h)
+  realism              share of points that are physically possible: ranges, gear near an
+                       integer, RPM/speed ratio inside the band seen in real laps for that gear,
+                       no full throttle and full brake together, no gear jump over 2
+"""
+from __future__ import annotations
+
+import json
+import os
+
+import numpy as np
+
+SCALE = {"speed": 360.0, "throttle": 100.0, "brake": 100.0, "gear": 8.0, "rpm": 15000.0, "drs": 1.0,
+         "lateral": 10.0}  # same as clean.SCALE
+CH = ["speed", "throttle", "brake", "gear", "rpm", "drs", "lateral"]
+N = 256
+MIN_DROP = 40.0         # km/h of speed lost into a corner for it to count as a main corner
+BRAKE_ON = 50.0         # brake channel (%) above which the driver is braking
+ROOT = os.path.dirname(os.path.abspath(__file__))
+BANDS = os.path.join(ROOT, "data", "splits", "realism_bands.json")
+
+
+def phys(lap: np.ndarray) -> dict:
+    """[256, 7] normalised -> dict of physical channels."""
+    return {c: lap[..., i] * SCALE[c] for i, c in enumerate(CH)}
+
+
+def profile_time(speed_kmh: np.ndarray, lap_length_m: float) -> float:
+    v = np.maximum(speed_kmh, 5.0) / 3.6
+    ds = lap_length_m / (len(v) - 1)
+    return float(np.sum(ds / (0.5 * (v[1:] + v[:-1]))))
+
+
+def lap_time_error(pred: np.ndarray, true: np.ndarray, lap_length_m: float) -> float:
+    return abs(profile_time(phys(pred)["speed"], lap_length_m) - profile_time(phys(true)["speed"], lap_length_m))
+
+
+def channel_rmse(pred: np.ndarray, true: np.ndarray) -> dict:
+    p, t = phys(pred), phys(true)
+    return {f"rmse_{c}": float(np.sqrt(np.mean((p[c] - t[c]) ** 2))) for c in ("speed", "throttle", "brake", "lateral")}
+
+
+def main_corners(speed_kmh: np.ndarray, min_drop: float = MIN_DROP, window: int = 6) -> list[int]:
+    """Indices of speed minima that follow a drop of at least min_drop km/h (lap treated as closed)."""
+    v = speed_kmh
+    n = len(v)
+    ext = np.concatenate([v[-30:], v, v[:30]])
+    out = []
+    for i in range(n):
+        j = i + 30
+        if v[i] > ext[j - window:j + window + 1].min():
+            continue
+        if ext[j - 30:j].max() - v[i] < min_drop:
+            continue
+        if out and i - out[-1] <= window:      # flat minimum: keep the first index
+            continue
+        out.append(i)
+    return out
+
+
+def braking_point(lap_p: dict, corner: int, look_back: int = 30) -> int:
+    """Index where braking for this corner starts: the first point of the last brake-on run before
+    the apex; if the brake never reaches BRAKE_ON, where speed starts to fall."""
+    idx = np.arange(corner - look_back, corner + 1) % N
+    brake = lap_p["brake"][idx] > BRAKE_ON
+    if brake.any():
+        last_on = np.where(brake)[0][-1]
+        k = last_on
+        while k > 0 and brake[k - 1]:
+            k -= 1
+        return int(idx[k])
+    sp = lap_p["speed"][idx]
+    return int(idx[int(np.argmax(sp))])
+
+
+def corner_errors(pred: np.ndarray, true: np.ndarray, lap_length_m: float) -> dict:
+    p, t = phys(pred), phys(true)
+    corners = main_corners(t["speed"])
+    if not corners:
+        return {"braking_point_m": np.nan, "apex_speed_kmh": np.nan, "n_corners": 0}
+    ds = lap_length_m / (N - 1)
+    bp, ap = [], []
+    for c in corners:
+        d = (braking_point(p, c) - braking_point(t, c) + N // 2) % N - N // 2  # signed, wraps at the line
+        bp.append(abs(d) * ds)
+        w = np.arange(c - 4, c + 5) % N
+        ap.append(abs(p["speed"][w].min() - t["speed"][w].min()))
+    return {"braking_point_m": float(np.mean(bp)), "apex_speed_kmh": float(np.mean(ap)), "n_corners": len(corners)}
+
+
+def fit_bands(laps: np.ndarray, save: str | None = BANDS) -> dict:
+    """Per gear, the 0.5-99.5 percentile of rpm / speed above 60 km/h, from real (train) laps."""
+    p = phys(laps)
+    g, v, r = np.round(p["gear"]).ravel(), p["speed"].ravel(), p["rpm"].ravel()
+    bands = {}
+    for gear in range(1, 9):
+        m = (g == gear) & (v > 60)
+        if m.sum() > 100:
+            ratio = r[m] / v[m]
+            bands[str(gear)] = [float(np.percentile(ratio, 0.5)), float(np.percentile(ratio, 99.5))]
+    if save:
+        os.makedirs(os.path.dirname(save), exist_ok=True)
+        with open(save, "w") as f:
+            json.dump(bands, f, indent=1)
+    return bands
+
+
+def load_bands(path: str = BANDS) -> dict:
+    with open(path) as f:
+        return json.load(f)
+
+
+def realism(lap: np.ndarray, bands: dict) -> dict:
+    """Share of points passing each physical check, and all of them together."""
+    p = phys(lap)
+    g = p["gear"]
+    gi = np.clip(np.round(g), 1, 8).astype(int)
+    checks = {
+        "range": (p["speed"] >= 0) & (p["speed"] <= 380) & (p["throttle"] >= -1) & (p["throttle"] <= 101)
+                 & (p["brake"] >= -1) & (p["brake"] <= 101) & (p["rpm"] >= 0) & (p["rpm"] <= 15500),
+        "gear_integer": (np.abs(g - np.round(g)) < 0.25) & (g > 0.5) & (g < 8.5),
+        "pedals": ~((p["throttle"] > 80) & (p["brake"] > 80)),
+        "gear_step": np.concatenate([[True], np.abs(np.diff(np.round(g))) <= 2]),
+    }
+    lo = np.array([bands.get(str(k), [0, np.inf])[0] for k in range(1, 9)])
+    hi = np.array([bands.get(str(k), [0, np.inf])[1] for k in range(1, 9)])
+    ratio = p["rpm"] / np.maximum(p["speed"], 1)
+    slack = 0.05
+    checks["rpm_speed"] = (p["speed"] <= 60) | ((ratio >= lo[gi - 1] * (1 - slack)) & (ratio <= hi[gi - 1] * (1 + slack)))
+    out = {f"real_{k}": float(v.mean()) for k, v in checks.items()}
+    out["realism"] = float(np.logical_and.reduce(list(checks.values())).mean())
+    return out
+
+
+def compare(pred: np.ndarray, true: np.ndarray, lap_length_m: float, bands: dict | None = None) -> dict:
+    out = {"lap_time_s": lap_time_error(pred, true, lap_length_m)}
+    out["lap_time_pct"] = 100 * out["lap_time_s"] / profile_time(phys(true)["speed"], lap_length_m)
+    out.update(channel_rmse(pred, true))
+    out.update(corner_errors(pred, true, lap_length_m))
+    if bands is not None:
+        out.update(realism(pred, bands))
+    return out
