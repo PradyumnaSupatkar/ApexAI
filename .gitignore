@@ -29,3 +29,6 @@ runs/
 # Local working notes
 HANDOFF.md
 PROMPT-*.md
+
+# Viewer data (exported from data/clean; not published)
+viewer/data/

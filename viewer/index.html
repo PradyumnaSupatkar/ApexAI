@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ApexAI ghost laps</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header>
+  <div class="brand">ApexAI <span>ghost laps</span></div>
+  <div class="pickers">
+    <label>Season <select id="year"></select></label>
+    <label>Circuit <select id="circuit"></select></label>
+    <label>Session <select id="session"></select></label>
+  </div>
+  <div class="transport">
+    <button id="play" title="Play / pause (space)">Play</button>
+    <select id="rate" title="Playback speed">
+      <option value="0.5">0.5×</option><option value="1" selected>1×</option>
+      <option value="2">2×</option><option value="4">4×</option>
+    </select>
+    <input id="scrub" type="range" min="0" max="1000" value="0" title="Lap time">
+    <span id="clock">0.000 s</span>
+    <select id="camera" title="Camera">
+      <option value="orbit">Orbit</option><option value="follow">Follow leader</option><option value="top">Top</option>
+    </select>
+  </div>
+</header>
+
+<main>
+  <aside id="laps">
+    <h2>Laps <small>pick up to 4</small></h2>
+    <div id="lapList"></div>
+    <p class="note">Each driver's fastest clean lap in this session. Ghost laps from the model will
+      appear here with a <em>generated</em> tag.</p>
+  </aside>
+  <section id="scene"><div id="board"></div></section>
+  <section id="telemetry">
+    <div class="chart"><canvas id="chart-speed"></canvas></div>
+    <div class="chart"><canvas id="chart-throttle"></canvas></div>
+    <div class="chart"><canvas id="chart-brake"></canvas></div>
+    <div class="chart"><canvas id="chart-gear"></canvas></div>
+    <div class="chart"><canvas id="chart-delta"></canvas></div>
+  </section>
+</main>
+<footer>Unofficial research project. Not associated with Formula 1, the FIA or any team. Data: OpenF1.</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
