@@ -180,6 +180,49 @@ so AUC is the threshold-free measure. The judge is useful but weak, so a generat
 against real laps: it should score near the driver's real lap and above the teammate's real
 lap (the car_only lap). `evaluate.py` judges all 16 samples per case.
 
+### Results (first trained model, 11 Dec 2026)
+
+Model: 60,000 steps, batch 128, about 2 h on an RTX 3050 Laptop (best validation loss at step
+59,000). 16 samples per case, 50 DDIM steps. Full report: `reports/model_eval.txt`.
+
+**Main result: the model does not yet beat the teammate-in-new-car baseline.** Model (w = 1, fixed
+in advance) minus car_only, same cases, negative = model better:
+
+| Pair | Lap time error (s) | Model wins | Braking point (m) | Apex speed (km/h) |
+|---|---|---|---|---|
+| Hamilton, Ferrari | +0.32 [0.14, 0.54] | 31% | +3.9 [-1.3, 9.4] | +1.6 [0.9, 2.4] |
+| Sainz, Williams | +0.33 [0.13, 0.52] | 27% | -1.6 [-4.8, 1.6] | +0.8 [0.2, 1.5] |
+| Ocon, Haas | +0.30 [0.03, 0.57] | 43% | -7.0 [-20.9, 3.1] | -0.8 [-4.8, 1.5] |
+| Hülkenberg, Sauber | +0.50 [0.28, 0.72] | 23% | -0.8 [-7.3, 5.4] | +1.3 [0.7, 1.8] |
+| all four (172 cases) | +0.36 [0.25, 0.47] | 31% | -1.4 [-5.6, 2.1] | +0.7 [-0.4, 1.4] |
+
+Lap-time error: model 0.87 s [0.76, 0.98], car_only 0.51 s, driver in the old car 1.27 s, noise
+floor 0.22 s. So the model has learnt much of the new car (it is well ahead of the driver's
+old-car laps), but its laps are further from the truth than simply taking the teammate's lap.
+Corner errors are a tie, as they are for every method at this data resolution.
+
+**Style: guidance moves the laps towards the driver's style, at a cost in lap time.** Mean
+calibrated P(test driver) from the within-car judge:
+
+| Pair | Driver's real lap | Teammate's real lap | Model w = 1 | Model w = 2 | Model w = 3 |
+|---|---|---|---|---|---|
+| Hamilton | 0.74 | 0.59 | 0.60 | 0.66 | 0.67 |
+| Sainz | 0.82 | 0.64 | 0.75 | 0.84 | 0.86 |
+| Ocon | 0.92 | 0.59 | 0.69 | 0.88 | 0.93 |
+| Hülkenberg | 0.48 | 0.62 | 0.48 | 0.51 | 0.52 |
+| all four | 0.75 [0.69, 0.80] | 0.61 [0.55, 0.66] | 0.63 [0.60, 0.67] | 0.73 [0.69, 0.76] | 0.75 [0.71, 0.79] |
+
+At w = 2–3 the judge scores the generated laps like the driver's own real laps and above the
+teammate's, for Sainz and Ocon clearly, for Hamilton partly. For Hülkenberg the judge cannot
+tell him from Bortoleto even on real laps, so it says nothing there. But stronger guidance makes
+lap time worse (1.00 s at w = 2, 1.10 s at w = 3). The other guidance values are a sensitivity
+check, not the main result: they were not fixed in advance.
+
+What this supports, honestly: the model transfers some of the driver's style into a car he
+never drove for the model, as judged by a within-car classifier, and it gets most of the way
+from the old car's pace to the new car's. It does not yet predict a held-out driver's laps more
+accurately than his new teammate's laps do. Next steps are in the plan below.
+
 ### 3D viewer
 
 `viewer/` is a static three.js page: the track built from real x/y/z, up to four laps racing as
@@ -247,6 +290,7 @@ python -m venv --system-site-packages .venv
 | Metrics with bootstrap intervals, baselines, within-car style judge | done |
 | Diffusion model, overfit test | done |
 | 3D viewer with real laps | done |
-| Diffusion training | in progress (RTX 3050 Laptop, 4 GB) |
-| Ghost laps for the test pairs, scored against the baselines | next |
+| Diffusion training, first model | done (60k steps, about 2 h on an RTX 3050 Laptop) |
+| Ghost laps for the test pairs, scored against the baselines | done: style transfers partly; lap time does not yet beat car_only |
+| Improve lap-time accuracy (larger model or longer training, per-sample selection, guidance on driver only) | next |
 | Driver style map in the viewer, write-up, demo video | later |
