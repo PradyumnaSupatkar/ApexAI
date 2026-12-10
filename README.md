@@ -227,12 +227,13 @@ accurately than his new teammate's laps do.
 
 Why v1 loses to car_only, from the signed lap-time errors (generated minus real):
 
-- Qualifying: the generated laps are too fast on average (about -0.7 s). v1 kept the fastest of
+- Qualifying: the generated laps are too fast on average (-0.53 s, std 0.81, 88 cases; both
+  times from the speed profile). v1 kept the fastest of
   16 samples, the rule for real laps; the minimum of 16 random draws is an extreme value, so it
   is biased fast. That is an evaluation choice, not the model: `evaluate.py` now offers other
   reduction rules (nearest the median time, pointwise median or mean of the samples) and picks
   one on validation sessions, never on the test set.
-- Race: no bias, but a wide spread (std about 1.3 s). v1 knows nothing about the session's pace
+- Race: little bias (+0.21 s) but a wide spread (std 1.27 s, 93 cases). v1 knows nothing about the session's pace
   (fuel, track evolution, wind, temperature), while car_only is a real lap from the same session.
 
 The fix is also the research question: take the car's pace from data and the driver from the
