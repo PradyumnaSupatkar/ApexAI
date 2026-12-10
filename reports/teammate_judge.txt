@@ -1,0 +1,27 @@
+Within-car teammate judge
+441,914 parameters (classifier.py network); softmax over the drivers of the same car in the same session only; inputs speed, throttle, brake, lateral minus the session mean lap; CPU
+training laps 59,156 (train laps whose car had another train driver in that session), validation laps 9,469
+largest groups of train laps dropped (no teammate in that session): Ferrari 2025 1022, Haas F1 Team 2025 989, Kick Sauber 2025 950, Williams 2025 946, Ferrari 2026 900, Audi 2026 784
+
+epoch 1: train loss 0.678, val within-car accuracy 0.613  (0.9 min)
+epoch 2: train loss 0.593, val within-car accuracy 0.649  (1.7 min)
+epoch 3: train loss 0.518, val within-car accuracy 0.676  (2.5 min)
+epoch 4: train loss 0.445, val within-car accuracy 0.688  (3.2 min)
+epoch 5: train loss 0.364, val within-car accuracy 0.711  (4.0 min)
+epoch 6: train loss 0.304, val within-car accuracy 0.721  (4.8 min)
+epoch 7: train loss 0.225, val within-car accuracy 0.735  (5.6 min)
+epoch 8: train loss 0.167, val within-car accuracy 0.745  (6.4 min)
+epoch 9: train loss 0.106, val within-car accuracy 0.748  (7.2 min)
+epoch 10: train loss 0.064, val within-car accuracy 0.753  (7.9 min)
+epoch 11: train loss 0.045, val within-car accuracy 0.755  (8.7 min)
+epoch 12: train loss 0.038, val within-car accuracy 0.757  (9.4 min)
+
+Validation (unseen sessions, teammates seen in training): within-car accuracy 0.757 (chance about 0.5)
+
+Held-out transfers: real 2025 laps in the new car, the test driver vs the new teammate.
+Neither driver's laps in that car were used for training; the pair was never trained.
+  HAM vs LEC (Ferrari 2025): HAM laps recognised 0.898 (n=1170), LEC laps 0.274 (n=1187), balanced accuracy 0.586
+  SAI vs ALB (Williams 2025): SAI laps recognised 0.894 (n=1083), ALB laps 0.285 (n=1079), balanced accuracy 0.589
+  OCO vs BEA (Haas F1 Team 2025): OCO laps recognised 0.998 (n=1183), BEA laps 0.155 (n=1153), balanced accuracy 0.577
+  HUL vs BOR (Kick Sauber 2025): HUL laps recognised 0.775 (n=1057), BOR laps 0.323 (n=1018), balanced accuracy 0.549
+  mean balanced accuracy over the four pairs: 0.575
