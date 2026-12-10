@@ -1,0 +1,129 @@
+Ghost laps dataset audit
+========================
+
+Build: finished (DATASET DONE); 186/186 sessions processed of 186
+Laps skipped during extraction: {'slow': 7, 'edge_gap': 105, 'sparse': 1375, 'gap': 67, 'short': 12}
+Sessions with nothing extracted: 2025_Baku_Qualifying
+Broken outputs (empty npz or no csv; interrupted, then skipped as 'exists'): 2026_Melbourne_Race.npz
+Failed sessions: 0
+
+Total: 184 sessions, 127,854 laps
+
+Sessions and laps per year
+          sessions            laps       
+session Qualifying Race Qualifying   Race
+year                                     
+2023            22   22       6688  24237
+2024            24   24       6667  26507
+2025            23   24       6391  26182
+2026            23   22       6834  24348
+Weekends with only one of qualifying/race: 2025 Baku: only Race; 2026 Melbourne: only Qualifying
+
+Per lap flags (before cleaning)
+  pit out                         10,041  (7.9%)
+  pit in                           8,062  (6.3%)
+  wet (rain or inter/wet tyre)     9,008  (7.0%)
+  compound missing/unknown            34  (0.0%)
+
+Laps per driver-team-season (all sessions, before cleaning)
+  96 driver-team-season pairs; laps per pair: median 1528, min 62, max 1849
+  Pairs with fewer than 200 laps (6):
+    2024 DOO Alpine: 62
+    2024 BEA Ferrari: 66
+    2026 HIR Haas F1 Team: 79
+    2025 LAW Red Bull Racing: 115
+    2024 BEA Haas F1 Team: 141
+    2025 TSU Racing Bulls: 147
+
+  Laps per driver and year (all teams):
+year    2023  2024  2025  2026
+driver                        
+ALB     1454  1454  1607  1262
+ALO     1687  1717  1581  1182
+ANT        0     0  1607  1630
+BEA        0   207  1640  1350
+BOR        0     0  1461  1377
+BOT     1509  1591     0  1038
+CAM        0     0     0   276
+COL        0   470  1206  1478
+DEV      668     0     0     0
+DOO        0    62   277     0
+GAS     1589  1588  1593  1520
+HAD        0     0  1647  1312
+HAM     1683  1730  1702  1588
+HIR        0     0     0    79
+HUL     1555  1627  1534  1453
+LAW      354   433  1530  1565
+LEC     1563  1843  1756  1603
+LIN        0     0     0  1398
+MAG     1405  1483     0     0
+NOR     1620  1820  1809  1545
+OCO     1438  1532  1640  1118
+PER     1542  1579     0  1199
+PIA     1543  1839  1767  1576
+RIC      495  1200     0     0
+RUS     1662  1849  1774  1565
+SAI     1663  1743  1580  1461
+SAR     1354   889     0     0
+STR     1482  1576  1525   926
+TSU     1491  1593  1630   211
+VER     1700  1788  1707  1470
+ZHO     1468  1561     0     0
+
+Held-out transfer pairs (2025)
+  HAM x Ferrari 2025: 1,702 laps in 47 sessions
+  SAI x Williams 2025: 1,580 laps in 45 sessions
+  OCO x Haas F1 Team 2025: 1,640 laps in 47 sessions
+  HUL x Kick Sauber 2025: 1,534 laps in 46 sessions
+  LAW x Red Bull Racing 2025:   115 laps in 4 sessions
+  TSU x Red Bull Racing 2025: 1,483 laps in 42 sessions
+  LAW x Racing Bulls 2025: 1,415 laps in 42 sessions
+  TSU x Racing Bulls 2025:   147 laps in 4 sessions
+  Other teams of these drivers, for the 'before' side:
+    HAM: 2023 Mercedes 1683, 2024 Mercedes 1730, 2025 Ferrari 1702, 2026 Ferrari 1588
+    HUL: 2023 Haas F1 Team 1555, 2024 Haas F1 Team 1627, 2025 Kick Sauber 1534, 2026 Audi 1453
+    LAW: 2023 AlphaTauri 354, 2024 RB 433, 2025 Racing Bulls 1415, 2025 Red Bull Racing 115, 2026 Racing Bulls 1328, 2026 Red Bull Racing 237
+    OCO: 2023 Alpine 1438, 2024 Alpine 1532, 2025 Haas F1 Team 1640, 2026 Haas F1 Team 1118
+    SAI: 2023 Ferrari 1663, 2024 Ferrari 1743, 2025 Williams 1580, 2026 Williams 1461
+    TSU: 2023 AlphaTauri 1491, 2024 RB 1593, 2025 Racing Bulls 147, 2025 Red Bull Racing 1483, 2026 Racing Bulls 211
+
+Lap length per circuit (integrated from speed); outliers are > 3.0% from the circuit-year median
+           circuit  laps  median_m  min_year_median  max_year_median  outliers  outlier_pct years >1.0% off
+       Silverstone  5048    5819.6           5814.1           5832.5       392          7.8                
+       Hungaroring  6454    4337.2           4336.0           4339.8      1125         17.4                
+             Imola  2931    4870.5           4868.6           4873.0       162          5.5                
+ Spa-Francorchamps  4439    6939.9           6935.1           6944.1       252          5.7                
+            Austin  5316    5437.0           5436.6           5437.6       351          6.6                
+         Melbourne  4210    5231.7           5227.4           5237.6       297          7.1                
+      Kuala Lumpur  1344    5478.2           5478.2           5478.2        67          5.0                
+        Interlagos  6115    4239.6           4232.2           4247.8       275          4.5                
+         Catalunya  5981    4627.1           4623.4           4630.0       262          4.4                
+         Spielberg  6322    4291.3           4287.3           4293.0       422          6.7                
+       Monte Carlo  5912    3281.2           3279.2           3282.9       104          1.8                
+          Montreal  6709    4317.6           4314.9           4323.0       289          4.3                
+             Monza  5068    5749.1           5744.3           5760.5       425          8.4                
+            Suzuka  4890    5769.5           5763.1           5772.2       433          8.9                
+          Shanghai  3839    5389.0           5380.8           5401.2       424         11.0                
+         Zandvoort  6650    4228.3           4225.5           4232.3       295          4.4                
+         Singapore  5808    4874.2           4873.0           4875.8       299          5.1                
+            Sakhir  4016    5361.2           5357.2           5364.5       256          6.4                
+       Mexico City  6164    4235.8           4233.6           4238.8       340          5.5                
+Yas Marina Circuit  5482    5216.4           5214.4           5218.3       309          5.6                
+              Baku  4783    5938.7           5934.0           5946.2       188          3.9                
+            Jeddah  3586    6099.3           6095.9           6103.3       232          6.5                
+            Lusail  5358    5374.6           5370.3           5378.2       335          6.3                
+             Miami  4941    5337.2           5334.7           5340.6       303          6.1                
+         Las Vegas  5096    6143.1           6134.4           6165.0       205          4.0                
+           Madring  1392    5333.7           5333.7           5333.7        77          5.5                
+
+  Ten largest deviations:
+    2023_Baku_Qualifying TSU lap 5: 77320 m (+1201.9%), lap time 1994.1 s, pit_in=False pit_out=True
+    2023_Baku_Qualifying ALO lap 6: 71125 m (+1097.6%), lap time 2039.6 s, pit_in=False pit_out=True
+    2023_Singapore_Qualifying SAI lap 9: 57224 m (+1074.3%), lap time 2180.3 s, pit_in=True pit_out=True
+    2023_Singapore_Qualifying OCO lap 7: 56266 m (+1054.6%), lap time 2132.9 s, pit_in=True pit_out=True
+    2023_Singapore_Qualifying LAW lap 10: 54590 m (+1020.3%), lap time 2093.7 s, pit_in=True pit_out=True
+    2023_Singapore_Qualifying HUL lap 10: 53822 m (+1004.5%), lap time 2080.6 s, pit_in=True pit_out=True
+    2026_Interlagos_Qualifying BOT lap 2: 46657 m (+1001.1%), lap time 1543.9 s, pit_in=True pit_out=True
+    2026_Interlagos_Qualifying COL lap 2: 46620 m (+1000.2%), lap time 1549.0 s, pit_in=True pit_out=True
+    2023_Singapore_Qualifying MAG lap 10: 53536 m (+998.6%), lap time 2072.5 s, pit_in=True pit_out=True
+    2023_Singapore_Qualifying ALO lap 7: 52847 m (+984.5%), lap time 2174.0 s, pit_in=True pit_out=True
