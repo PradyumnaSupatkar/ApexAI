@@ -1,0 +1,14 @@
+Overfit check: 8 training laps, checkpoint checkpoints/overfit_anchor_full/last.pt, step 1500, anchor model (residual False)
+loss log: 500: 0.293, 1000: 0.079, 1500: 0.048
+
+  BOT Alfa Romeo 2023 Austin Race: speed RMSE to own target 2.7 km/h, to closest other target 9.3; lap time error 0.14 s; realism raw 0.695, post-processed 0.992
+  TSU AlphaTauri 2023 Catalunya Race: speed RMSE to own target 1.7 km/h, to closest other target 14.3; lap time error 0.19 s; realism raw 0.793, post-processed 0.988
+  VER Red Bull Racing 2023 Jeddah Race: speed RMSE to own target 1.6 km/h, to closest other target 74.2; lap time error 0.16 s; realism raw 0.781, post-processed 0.984
+  RUS Mercedes 2023 Yas Marina Circuit Qualifying: speed RMSE to own target 2.4 km/h, to closest other target 74.1; lap time error 0.14 s; realism raw 0.594, post-processed 0.988
+  HUL Haas F1 Team 2024 Austin Race: speed RMSE to own target 1.6 km/h, to closest other target 9.1; lap time error 0.02 s; realism raw 0.801, post-processed 0.996
+  PER Red Bull Racing 2024 Shanghai Race: speed RMSE to own target 2.0 km/h, to closest other target 86.8; lap time error 0.01 s; realism raw 0.746, post-processed 0.984
+  LAW Racing Bulls 2025 Catalunya Race: speed RMSE to own target 1.8 km/h, to closest other target 14.4; lap time error 0.07 s; realism raw 0.812, post-processed 0.988
+  LIN Racing Bulls 2026 Las Vegas Race: speed RMSE to own target 3.0 km/h, to closest other target 81.7; lap time error 0.36 s; realism raw 0.469, post-processed 0.969
+
+mean speed RMSE: own target 2.1 km/h, closest other 45.5 km/h
+anchor: sample to its reference lap 6.6 km/h; target to the same reference 6.6 km/h (the sample should follow the target, not copy the reference)

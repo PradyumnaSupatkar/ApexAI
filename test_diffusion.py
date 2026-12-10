@@ -5,6 +5,7 @@ import os
 import tempfile
 
 import cpu_guard
+import numpy as np
 import torch
 
 import data
@@ -98,6 +99,62 @@ def test_postprocess_snaps_to_valid_values():
         assert v.min() >= 0 and v.max() <= 1
     li = data.CHANNELS.index("lateral")
     assert np.array_equal(out[..., li], lap[..., li])
+
+
+def anchor_cond(n, sizes, seed=0):
+    c = fake_cond(n, sizes, seed)
+    g = torch.Generator().manual_seed(seed + 1)
+    c["ref"] = torch.randn(n, 256, 7, generator=g)
+    c["ref_driver"] = torch.randint(1, sizes["driver"], (n,), generator=g)
+    return c
+
+
+def test_reference_candidates_are_teammates_in_the_same_session():
+    import anchor
+    idx = data.load_split("train")
+    idx = idx[idx["tag"].isin(sorted(set(idx["tag"]))[:3])].reset_index(drop=True)
+    cands = anchor.reference_candidates(idx)
+    n_with = 0
+    for i, c in enumerate(cands):
+        for j in c:
+            assert idx.loc[j, "tag"] == idx.loc[i, "tag"] and idx.loc[j, "team_season"] == idx.loc[i, "team_season"]
+            assert idx.loc[j, "driver"] != idx.loc[i, "driver"]
+        if len(c):
+            n_with += 1
+            # the nearest lap numbers among that teammate group
+            others = idx[(idx["tag"] == idx.loc[i, "tag"]) & (idx["team_season"] == idx.loc[i, "team_season"])
+                         & (idx["driver"] != idx.loc[i, "driver"])]
+            best = np.sort(np.abs(others["lap_number"] - idx.loc[i, "lap_number"]).to_numpy())[:len(c)]
+            got = np.sort(np.abs(idx.loc[c, "lap_number"] - idx.loc[i, "lap_number"]).to_numpy())
+            assert np.array_equal(best, got)
+    assert n_with > 0.8 * len(idx), (n_with, len(idx))
+
+
+def test_anchor_model_shapes_residual_and_driver_only_guidance():
+    s = vocab_sizes()
+    cfg = diffusion.Config(width=64, depth=2, heads=2, vocab_sizes=s, anchor=True, residual=True, guided=["driver"])
+    m = diffusion.LapDiT(cfg)
+    m.rstd.fill_(0.5)
+    c = anchor_cond(3, s)
+    x = torch.randn(3, 256, 7)
+    assert m(x, torch.rand(3), c).shape == x.shape
+    tgt = m.target(x, c)
+    assert torch.allclose(m.decode(tgt, c, torch.zeros(7), torch.ones(7)), x, atol=1e-5)   # round trip
+    diffusion.diffusion_loss(m, tgt, c).backward()
+    u = diffusion.uncond_like(c, cfg.guided)
+    assert (u["driver"] == 0).all() and torch.equal(u["team_season"], c["team_season"])
+    assert torch.equal(u["ref"], c["ref"]) and torch.equal(u["tyre_known"], c["tyre_known"])
+    out = diffusion.sample(m, c, steps=3, guidance=2.0, generator=torch.Generator().manual_seed(0))
+    assert out.shape == x.shape and torch.isfinite(out).all()
+    b = data.drop_conditions({**c, "x": x}, 1.0, fields=["driver"])
+    assert (b["driver"] == 0).all() and torch.equal(b["circuit"], c["circuit"]) and torch.equal(b["tyre_known"], c["tyre_known"])
+
+
+def test_v1_checkpoint_still_loads():
+    p = os.path.join(train.ROOT, "checkpoints", "dit", "best.pt")
+    if os.path.exists(p):
+        m, v, mean, std, ck = train.load(p)
+        assert not m.cfg.anchor and m.cfg.guided is None
 
 
 if __name__ == "__main__":

@@ -112,17 +112,25 @@ class LapDataset(Dataset):
         return c
 
 
-def drop_conditions(batch: dict, p: float, generator: torch.Generator | None = None) -> dict:
-    """Classifier-free guidance dropout: each label independently becomes UNK with probability p,
-    and with probability p all of them do at once (so the model also learns the unconditional lap)."""
+def drop_conditions(batch: dict, p: float, generator: torch.Generator | None = None,
+                    fields: list | None = None) -> dict:
+    """Classifier-free guidance dropout. fields None (v1): each label independently becomes UNK with
+    probability p, and with probability p all of them do at once (so the model also learns the
+    unconditional lap). With a list of fields (e.g. ["driver"] for the anchor model), only those are
+    dropped, each with probability p; everything else is always kept. "tyre" = tyre age."""
     out = dict(batch)
     n = batch["driver"].shape[0]
-    all_drop = torch.rand(n, generator=generator) < p
-    for f in COND_FIELDS:
+    if fields is None:
+        all_drop = torch.rand(n, generator=generator) < p
+        fields = list(COND_FIELDS) + ["tyre"]
+    else:
+        all_drop = torch.zeros(n, dtype=torch.bool)
+    for f in fields:
         drop = (torch.rand(n, generator=generator) < p) | all_drop
-        out[f] = torch.where(drop, torch.zeros_like(batch[f]), batch[f])
-    drop = (torch.rand(n, generator=generator) < p) | all_drop
-    out["tyre_known"] = batch["tyre_known"] & ~drop
+        if f == "tyre":
+            out["tyre_known"] = batch["tyre_known"] & ~drop
+        else:
+            out[f] = torch.where(drop, torch.zeros_like(batch[f]), batch[f])
     return out
 
 

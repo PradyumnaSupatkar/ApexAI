@@ -34,6 +34,9 @@ class Config:
     mlp_ratio: float = 4.0
     dropout: float = 0.0
     vocab_sizes: dict | None = None   # field -> vocabulary size
+    anchor: bool = False              # session anchor: a teammate reference lap as extra input (anchor.py)
+    residual: bool = False            # anchor only: predict (lap - reference) / residual std
+    guided: list | None = None        # condition fields dropped for guidance; None = all (v1)
 
 
 def timestep_embedding(t: torch.Tensor, dim: int) -> torch.Tensor:
@@ -78,7 +81,11 @@ class LapDiT(nn.Module):
         self.cfg = cfg
         w, p, C = cfg.width, cfg.patch, cfg.channels
         self.tokens = cfg.length // p
-        self.inp = nn.Linear(p * C, w)
+        self.inp = nn.Linear(p * C * (2 if cfg.anchor else 1), w)
+        if cfg.anchor:
+            self.ref_emb = nn.Embedding(cfg.vocab_sizes["driver"], w)   # who drove the reference lap
+        if cfg.residual:
+            self.register_buffer("rstd", torch.ones(C))
         self.pos = nn.Parameter(torch.randn(1, self.tokens, w) * 0.02)
         self.t_mlp = nn.Sequential(nn.Linear(w, w), nn.SiLU(), nn.Linear(w, w))
         self.emb = nn.ModuleDict({f: nn.Embedding(n, w) for f, n in cfg.vocab_sizes.items()})
@@ -96,11 +103,15 @@ class LapDiT(nn.Module):
         c = self.t_mlp(timestep_embedding(t, self.cfg.width))
         for f in self.emb:
             c = c + self.emb[f](cond[f])
+        if self.cfg.anchor:
+            c = c + self.ref_emb(cond["ref_driver"])
         tyre = self.tyre(cond["tyre_age"][:, None].float())
         return c + torch.where(cond["tyre_known"][:, None], tyre, self.tyre_null.expand_as(tyre))
 
     def forward(self, x, t, cond):
         """x [B, L, C] noisy lap, t [B] in [0, 1] -> v prediction [B, L, C]."""
+        if self.cfg.anchor:
+            x = torch.cat([x, cond["ref"].to(x.dtype)], -1)   # reference lap (standardised) as extra channels
         B, L, C = x.shape
         p = self.cfg.patch
         h = self.inp(x.reshape(B, L // p, p * C)) + self.pos
@@ -108,7 +119,18 @@ class LapDiT(nn.Module):
         for blk in self.blocks:
             h = blk(h, c)
         sh, sc = self.out_ada(c).chunk(2, 1)
-        return self.out(modulate(self.out_norm(h), sh, sc)).reshape(B, L, C)
+        return self.out(modulate(self.out_norm(h), sh, sc)).reshape(B, L, self.cfg.channels)
+
+    def target(self, x_std: torch.Tensor, cond: dict) -> torch.Tensor:
+        """What the diffusion models, from a standardised lap: the lap, or (anchor + residual) the
+        scaled difference from the standardised reference."""
+        return (x_std - cond["ref"]) / self.rstd if self.cfg.residual else x_std
+
+    def decode(self, x: torch.Tensor, cond: dict, mean: torch.Tensor, std: torch.Tensor) -> torch.Tensor:
+        """Model output (as from `sample`) -> lap in data units."""
+        if self.cfg.residual:
+            x = x * self.rstd + cond["ref"]
+        return x * std + mean
 
 
 # ---------------------------------------------------------------- noise schedule (continuous, cosine)
@@ -128,9 +150,16 @@ def diffusion_loss(model: LapDiT, x0: torch.Tensor, cond: dict) -> torch.Tensor:
     return F.mse_loss(model(xt, t, cond), v_target)
 
 
-def uncond_like(cond: dict) -> dict:
-    out = {f: torch.zeros_like(cond[f]) for f in data.COND_FIELDS}
-    out["tyre_age"], out["tyre_known"] = cond["tyre_age"], torch.zeros_like(cond["tyre_known"])
+def uncond_like(cond: dict, fields: list | None = None) -> dict:
+    """The condition batch with the guided fields set to UNK ("tyre" = tyre age unknown); everything
+    else (including an anchor reference) is kept. fields None = all labels and tyre age (v1)."""
+    fields = list(data.COND_FIELDS) + ["tyre"] if fields is None else fields
+    out = dict(cond)
+    for f in fields:
+        if f == "tyre":
+            out["tyre_known"] = torch.zeros_like(cond["tyre_known"])
+        else:
+            out[f] = torch.zeros_like(cond[f])
     return out
 
 
@@ -143,7 +172,7 @@ def sample(model: LapDiT, cond: dict, steps: int = 50, guidance: float = 1.0, ge
     dev = next(model.parameters()).device
     x = torch.randn(n, model.cfg.length, model.cfg.channels, generator=generator, device=dev)
     ts = torch.linspace(1, 0, steps + 1, device=dev)
-    unc = uncond_like(cond) if guidance != 1.0 else None
+    unc = uncond_like(cond, model.cfg.guided) if guidance != 1.0 else None
     for i in range(steps):
         t, t_next = ts[i].expand(n), ts[i + 1].expand(n)
         v = model(x, t, cond)

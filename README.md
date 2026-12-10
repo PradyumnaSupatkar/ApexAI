@@ -180,7 +180,7 @@ so AUC is the threshold-free measure. The judge is useful but weak, so a generat
 against real laps: it should score near the driver's real lap and above the teammate's real
 lap (the car_only lap). `evaluate.py` judges all 16 samples per case.
 
-### Results (first trained model, 11 Dec 2026)
+### Results, model v1 (first trained model, 11 Dec 2026)
 
 Model: 60,000 steps, batch 128, about 2 h on an RTX 3050 Laptop (best validation loss at step
 59,000). 16 samples per case, 50 DDIM steps. Full report: `reports/model_eval.txt`.
@@ -221,7 +221,35 @@ check, not the main result: they were not fixed in advance.
 What this supports, honestly: the model transfers some of the driver's style into a car he
 never drove for the model, as judged by a within-car classifier, and it gets most of the way
 from the old car's pace to the new car's. It does not yet predict a held-out driver's laps more
-accurately than his new teammate's laps do. Next steps are in the plan below.
+accurately than his new teammate's laps do.
+
+### Model v2: session anchor (written and tested; training pending)
+
+Why v1 loses to car_only, from the signed lap-time errors (generated minus real):
+
+- Qualifying: the generated laps are too fast on average (about -0.7 s). v1 kept the fastest of
+  16 samples, the rule for real laps; the minimum of 16 random draws is an extreme value, so it
+  is biased fast. That is an evaluation choice, not the model: `evaluate.py` now offers other
+  reduction rules (nearest the median time, pointwise median or mean of the samples) and picks
+  one on validation sessions, never on the test set.
+- Race: no bias, but a wide spread (std about 1.3 s). v1 knows nothing about the session's pace
+  (fuel, track evolution, wind, temperature), while car_only is a real lap from the same session.
+
+The fix is also the research question: take the car's pace from data and the driver from the
+embedding. The v2 model (`anchor.py`) gets a reference lap as an extra input: a real lap of the
+other driver of the same car in the same session, plus that driver's identity, and optionally
+predicts the difference from it. In training the reference is one of the teammate's three laps
+nearest in lap number. **At test time the reference is the teammate's real lap, exactly the
+information the car_only baseline uses, so the comparison stays fair.** Classifier-free guidance
+acts on the driver label only; the reference and the car are never dropped. Guidance 0 is then
+"the teammate's lap adjusted with no driver information", which tests directly whether the
+driver embedding moves the teammate's lap towards the driver's real lap.
+
+Status: code, tests and a small overfit check (samples 0.6 km/h from their targets and as far
+from the reference as the real target is, so the model does not just copy the reference,
+`reports/overfit_check_anchor.txt`). Every setting (reduction rule, residual or not, guidance)
+will be chosen on validation sessions, and each finished model touches the test set once; every
+test run will be reported here.
 
 ### 3D viewer
 
@@ -292,5 +320,6 @@ python -m venv --system-site-packages .venv
 | 3D viewer with real laps | done |
 | Diffusion training, first model | done (60k steps, about 2 h on an RTX 3050 Laptop) |
 | Ghost laps for the test pairs, scored against the baselines | done: style transfers partly; lap time does not yet beat car_only |
-| Improve lap-time accuracy (larger model or longer training, per-sample selection, guidance on driver only) | next |
+| Reduction rule chosen on validation, v1 re-scored once on test | ready to run |
+| Model v2, session anchor (teammate reference lap, driver-only guidance) | written and tested; training next |
 | Driver style map in the viewer, write-up, demo video | later |

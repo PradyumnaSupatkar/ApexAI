@@ -1,30 +1,41 @@
-"""Generate ghost laps for the held-out transfers and score them against the baselines.
+"""Generate ghost laps and score them against the baselines, on validation or on the held-out
+transfers.
 
-For every case of baselines.py (test pair x circuit x session type):
-  - conditions: the test driver, the new 2025 car, the circuit, and the session type, compound
-    and tyre age of the representative target lap (the "what would D do in car T here" query);
-  - K samples from the diffusion model (DDIM, classifier-free guidance w), post-processed to
-    valid gear/DRS/pedal values, then reduced to one lap with the baselines' rule (fastest by
-    profile time in qualifying, median in the race);
-  - the same metrics as the baselines (metrics.compare) against the same target lap.
+Cases
+  test   every (test pair, circuit, session type) of baselines.py: the test driver in the new
+         2025 car, target = his representative real lap there.
+  val    validation sessions (never trained on): every driver who had a teammate in the same car
+         in that session (a random subset with --n-val). Used to choose settings (reduction rule,
+         guidance, model variants). The driver-car pairs are known to the model here, so
+         validation is easier than test; it ranks settings, it does not replace the test.
+For each case: the target is the driver's representative lap (fastest in qualifying, median lap
+time in the race); car_only is the teammate's representative lap in the same session and car.
 
-Main result: the model against car_only (the new teammate's lap in the same car), paired over
-the same cases, on the headline metrics (lap time, braking point, apex speed), with bootstrap
-intervals and win rates, per pair and overall. car_only is the strongest baseline on lap time
-and has the right car but the wrong driver, so beating it is evidence that the model adds the
-driver, not only the car.
+Generation: K samples at the target lap's conditions (DDIM, classifier-free guidance w), post-
+processed to valid gear/DRS/pedal values. The raw samples can be saved (--save-samples) and
+re-scored later without sampling again (--load-samples).
 
-Style: the within-car teammate judge (teammate_judge.py) gives P(test driver) between the test
-driver and the new teammate, for every generated sample, and for reference for the real target
-lap and the teammate's real lap (the car_only lap).
+Reduction: K samples -> one lap per case, by a rule (RULES):
+  fastest        fastest of the K by profile time (the rule for real qualifying laps; for samples
+                 it picks an extreme value of K draws, so it is biased fast)
+  nearest_median the sample whose profile time is nearest the median of the K
+  median_profile pointwise median of the K laps
+  mean_profile   pointwise mean of the K laps
+  legacy         fastest in qualifying, the median-time sample in the race (model v1's rule)
+  chosen         the per-session-type rule chosen on validation (data/splits/reduction.json)
+Several rules can be scored in one run (--rules); --select picks, per session type, the rule with
+the lowest mean lap-time error and writes data/splits/reduction.json (validation only).
 
-The primary guidance value (--primary, fixed in advance, not chosen on the test set) carries
-the main result; other values are reported as a sensitivity check.
+Main result (test): the model against car_only, paired over the same cases, on the headline
+metrics (lap time, braking point, apex speed), with bootstrap intervals and win rates, per pair
+and overall. Style: the within-car teammate judge (teammate_judge.py), P(driver) between the
+driver and the teammate for every sample, with the real laps of both as references (calibrated
+per test pair on test; uncalibrated on validation).
 
-  .venv\\Scripts\\python evaluate.py --device cuda --ckpt checkpoints/dit/best.pt --guidance 1 2 3 --viewer
-  .venv\\Scripts\\python evaluate.py --limit 4 --samples 2 --steps 5 --ckpt checkpoints/overfit/last.pt --tag _smoke
-Outputs: reports/model_eval<tag>.txt, reports/model_eval<tag>_detail.csv; with --viewer, generated
-laps for the viewer in viewer/data/generated/.
+  .venv\\Scripts\\python evaluate.py --split val --n-val 200 --rules fastest nearest_median median_profile mean_profile --select --device cuda --tag _val_v1 --save-samples runs/samples_val_v1.npz
+  .venv\\Scripts\\python evaluate.py --split test --rules chosen --device cuda --tag _v1_chosen --save-samples runs/samples_test_v1.npz
+Outputs: reports/model_eval<tag>.txt and _detail.csv; with --viewer, generated laps for the
+viewer in viewer/data/generated/.
 """
 from __future__ import annotations
 
@@ -38,37 +49,117 @@ import cpu_guard
 import numpy as np
 import pandas as pd
 import torch
-import torch.nn.functional as F
 
+import anchor
 import baselines
 import classifier
 import data
-import teammate_judge
 import diffusion
 import metrics
 import splits
+import teammate_judge
 import train
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 JUDGE = teammate_judge.CKPT
+CHOSEN = os.path.join(ROOT, "data", "splits", "reduction.json")
+KEYS = ["driver", "tag"]
 
 
-def cases(d: pd.DataFrame) -> pd.DataFrame:
-    """One row per (pair, circuit, session): the representative target lap's index label."""
+# ---------------------------------------------------------------- cases
+
+def build_cases(d: pd.DataFrame, split: str, n_val: int = 0, seed: int = 0) -> pd.DataFrame:
+    """Target rows (copies of index rows) with 'target' (index label of the driver's representative
+    lap), 'mate' (the teammate's representative lap, or -1) and 'mates' (teammate names)."""
     rows = []
-    for drv, team, yr in splits.TEST_PAIRS:
-        tgt_all = d[(d["split"] == "test") & (d["driver"] == drv) & (d["team"] == team) & (d["year"] == yr)]
-        for (circ, sess), tgt in tgt_all.groupby(["circuit", "session"]):
-            rows.append({"driver": drv, "team": team, "circuit": circ, "session": sess,
-                         "target": baselines.representative(tgt, sess)})
-    return pd.DataFrame(rows)
+    if split == "test":
+        for drv, team, yr in splits.TEST_PAIRS:
+            tgt_all = d[(d["split"] == "test") & (d["driver"] == drv) & (d["team"] == team) & (d["year"] == yr)]
+            for _, tgt in tgt_all.groupby(["circuit", "session"]):
+                rows.append(baselines.representative(tgt, tgt["session"].iloc[0]))
+        pool = d[d["split"] != "quarantine"]
+    else:
+        v = d[d["split"] == "val"]
+        for (tag, drv), g in v.groupby(["tag", "driver"]):
+            mates = v[(v["tag"] == tag) & (v["team_season"] == g["team_season"].iloc[0]) & (v["driver"] != drv)]
+            if len(mates):
+                rows.append(baselines.representative(g, g["session"].iloc[0]))
+        if n_val and len(rows) > n_val:
+            rows = list(np.random.default_rng(seed).choice(rows, n_val, replace=False))
+        pool = v
+    cs = d.loc[rows].copy()
+    cs["target"] = rows
+    mate, mates = [], []
+    for _, r in cs.iterrows():
+        g = pool[(pool["tag"] == r["tag"]) & (pool["team_season"] == r["team_season"]) & (pool["driver"] != r["driver"])]
+        mates.append(sorted(set(g["driver"])))
+        mate.append(baselines.representative(g, r["session"]) if len(g) else -1)
+    cs["mate"], cs["mates"] = mate, mates
+    return cs.reset_index(drop=True)
 
 
-def reduce(samples: np.ndarray, session: str, lap_length_m: float) -> np.ndarray:
-    times = np.array([metrics.profile_time(metrics.phys(s)["speed"], lap_length_m) for s in samples])
-    order = np.argsort(times)
-    return samples[order[0] if session == "Qualifying" else order[len(order) // 2]]
+# ---------------------------------------------------------------- generation and reduction
 
+def generate(model, vocabs, mean, std, cs: pd.DataFrame, K: int, steps: int, w: float, dev, chunk: int = 512,
+             seed: int = 0, extra=None) -> np.ndarray:
+    """K post-processed samples per case at the target laps' conditions: [n, K, 256, C] float32.
+    `extra(case_rows) -> dict` adds model-specific inputs per sample (the anchor model's reference
+    lap); such a model's `decode(x, cond, mean, std)` maps its output back to a lap."""
+    ds = data.LapDataset(cs.drop(columns=["target", "mate", "mates", "mate_driver"], errors="ignore"), vocabs)
+    base = ds.conditions(list(range(len(cs))))
+    cond_all = {k: v.repeat_interleave(K) for k, v in base.items()}
+    g = torch.Generator(device=dev).manual_seed(seed)
+    out = []
+    for i in range(0, len(cs) * K, chunk):
+        c = {k: v[i:i + chunk].to(dev) for k, v in cond_all.items()}
+        if extra is not None:
+            c.update({k: v.to(dev) for k, v in extra(np.arange(i, min(i + chunk, len(cs) * K)) // K).items()})
+        x = diffusion.sample(model, c, steps=steps, guidance=w, generator=g).float()
+        x = model.decode(x, c, mean, std) if hasattr(model, "decode") else x * std + mean
+        out.append(x.cpu())
+    return diffusion.postprocess(torch.cat(out).numpy()).reshape(len(cs), K, 256, -1)
+
+
+def _times(samples: np.ndarray, L: float) -> np.ndarray:
+    return np.array([metrics.profile_time(metrics.phys(s)["speed"], L) for s in samples])
+
+
+def _fastest(s, sess, L):
+    return s[int(np.argmin(_times(s, L)))]
+
+
+def _nearest_median(s, sess, L):
+    t = _times(s, L)
+    return s[int(np.argmin(np.abs(t - np.median(t))))]
+
+
+def _legacy(s, sess, L):
+    t = _times(s, L)
+    o = np.argsort(t)
+    return s[o[0] if sess == "Qualifying" else o[len(o) // 2]]
+
+
+RULES = {
+    "fastest": _fastest,
+    "nearest_median": _nearest_median,
+    "median_profile": lambda s, sess, L: diffusion.postprocess(np.median(s, axis=0)),
+    "mean_profile": lambda s, sess, L: diffusion.postprocess(s.mean(0)),
+    "legacy": _legacy,
+}
+
+
+def load_chosen() -> dict:
+    with open(CHOSEN) as f:
+        return json.load(f)
+
+
+def reduce(samples: np.ndarray, session: str, L: float, rule: str, chosen: dict | None = None) -> np.ndarray:
+    if rule == "chosen":
+        rule = (chosen or load_chosen())[session]
+    return RULES[rule](samples, session, L)
+
+
+# ---------------------------------------------------------------- judge
 
 def load_judge(dev):
     ck = torch.load(JUDGE, map_location=dev, weights_only=False)
@@ -77,11 +168,11 @@ def load_judge(dev):
     return m.to(dev).eval(), ck
 
 
-def judge_p(judge, ck, laps: np.ndarray, tags, circuits, candidates, drivers, means: dict, dev) -> np.ndarray:
-    """Calibrated P(intended driver) from the within-car judge, choosing only among `candidates`
-    (per lap: the test driver and the new teammate): sigmoid(z - tau) with z = log P(driver) -
-    log P(others) and tau the pair's calibration (teammate's real 2025 laps at 0.5).
-    NaN where there is no teammate to compare with."""
+def judge_p(judge, ck, laps: np.ndarray, tags, circuits, candidates, drivers, means: dict, dev,
+            calibrate: bool = True) -> np.ndarray:
+    """P(intended driver) from the within-car judge, choosing only among `candidates` (the driver
+    and his teammates): sigmoid(z - tau), z = log P(driver) - log P(others), tau the test pair's
+    calibration (0 when calibrate is False). NaN where there is no teammate."""
     x = laps[:, :, classifier.STYLE_IDX] - np.stack([means[t] for t in tags])
     x = torch.from_numpy((x / np.array([0.05, 0.15, 0.15, 0.1], np.float32)).astype(np.float32)).to(dev)
     dv = {t: i for i, t in enumerate(ck["vocab_driver"])}
@@ -93,23 +184,38 @@ def judge_p(judge, ck, laps: np.ndarray, tags, circuits, candidates, drivers, me
             mask[i, dv.get(c, 0)] = True
     y = torch.tensor([dv.get(dr, 0) for dr in drivers], device=dev)
     z = teammate_judge.pair_logit(teammate_judge.probs(judge, x, circ, mask), y, mask).cpu().numpy()
-    tau = np.array([ck.get("calibration", {}).get(dr, 0.0) for dr in drivers])
+    tau = np.array([ck.get("calibration", {}).get(dr, 0.0) if calibrate else 0.0 for dr in drivers])
     p = 1 / (1 + np.exp(-(z - tau)))
     p[[len(c) < 2 for c in candidates]] = np.nan
     return p
 
 
+# ---------------------------------------------------------------- main
+
+def score(pred: np.ndarray, true: np.ndarray, L: float, bands) -> dict:
+    m = metrics.compare(pred, true, L, bands)
+    m["lap_time_signed_s"] = (metrics.profile_time(metrics.phys(pred)["speed"], L)
+                              - metrics.profile_time(metrics.phys(true)["speed"], L))
+    return m
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt", default=os.path.join(ROOT, "checkpoints", "dit", "best.pt"))
+    ap.add_argument("--split", default="test", choices=["test", "val"])
+    ap.add_argument("--n-val", type=int, default=200, help="validation cases (random subset; 0 = all)")
     ap.add_argument("--device", default="cpu")
-    ap.add_argument("--guidance", type=float, nargs="+", default=[1.0, 2.0])
+    ap.add_argument("--guidance", type=float, nargs="+", default=[1.0])
     ap.add_argument("--primary", type=float, default=1.0, help="guidance value of the main result (fixed in advance)")
+    ap.add_argument("--rules", nargs="+", default=["chosen"], help=f"reduction rules: {list(RULES)} or chosen")
+    ap.add_argument("--select", action="store_true", help="validation: write the best rule per session type")
     ap.add_argument("--samples", type=int, default=16, help="samples per case")
     ap.add_argument("--steps", type=int, default=50, help="DDIM steps")
     ap.add_argument("--chunk", type=int, default=512, help="samples per sampler batch")
     ap.add_argument("--limit", type=int, default=0, help="first N cases only (smoke test)")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--save-samples", help="write the raw samples (.npz)")
+    ap.add_argument("--load-samples", help="score saved samples instead of sampling")
     ap.add_argument("--viewer", action="store_true", help="export generated laps for the viewer")
     a = ap.parse_args()
     dev = cpu_guard.device(a.device)
@@ -117,139 +223,162 @@ def main():
 
     model, vocabs, mean, std, ck = train.load(a.ckpt, dev)
     d = data.load_split()
-    cs = cases(d)
+    cs = build_cases(d, a.split, a.n_val)
     if a.limit:
         cs = cs.head(a.limit)
-    sessions = d[d["tag"].isin(d.loc[cs["target"], "tag"])]
+    n_all = len(cs)
+    if model.cfg.anchor:   # the reference is the teammate's lap: cases without one can't be generated
+        cs = cs[cs["mate"] >= 0].reset_index(drop=True)
+    cs["mate_driver"] = [d.loc[m, "driver"] if m >= 0 else "" for m in cs["mate"]]
+    sessions = d[d["tag"].isin(set(cs["tag"]))]
     pos = {lab: i for i, lab in enumerate(sessions.index)}
     laps = data.load_laps(sessions)
     means = classifier.session_means(sessions.reset_index(drop=True), laps)
-    tgt = d.loc[cs["target"]].reset_index(drop=True)
     tgt_laps = laps[[pos[i] for i in cs["target"]]]
+    has_mate = (cs["mate"] >= 0).to_numpy()
+    mate_laps = np.stack([laps[pos[m]] if m >= 0 else np.full_like(tgt_laps[0], np.nan) for m in cs["mate"]])
     bands = metrics.load_bands()
     judge, jck = load_judge(dev)
-    # the new teammate in each case's session (the car_only driver) and their representative lap
-    mates, mate_laps = [], []
-    for j in range(len(tgt)):
-        r = tgt.loc[j]
-        g = sessions[(sessions["tag"] == r["tag"]) & (sessions["team_season"] == r["team_season"])
-                     & (sessions["driver"] != r["driver"]) & (sessions["split"] != "quarantine")]
-        mates.append(sorted(set(g["driver"])))
-        rep = baselines.representative(g, r["session"]) if len(g) else None
-        mate_laps.append(laps[pos[rep]] if rep is not None else np.full_like(tgt_laps[j], np.nan))
-    cands = [[tgt.loc[j, "driver"]] + mates[j] for j in range(len(tgt))]
-    jargs = (list(tgt["tag"]), list(tgt["circuit"]))
-    has_mate = np.array([len(m) > 0 for m in mates])
-    mate_laps = np.stack(mate_laps)
-
-    ds = data.LapDataset(tgt, vocabs)            # encodes the target laps' conditions with the model's vocabs
-    base = ds.conditions(list(range(len(tgt))))
-    unknown = {f: int((base[f] == 0).sum()) for f in data.COND_FIELDS}
+    cands = [[r["driver"]] + r["mates"] for _, r in cs.iterrows()]
+    jargs = (list(cs["tag"]), list(cs["circuit"]))
+    calib = a.split == "test"
+    unknown = {f: int((vocabs[f].encode(cs[f]) == 0).sum()) for f in data.COND_FIELDS}
     K = a.samples
-    cond_all = {k: v.repeat_interleave(K) for k, v in base.items()}
+    chosen = load_chosen() if "chosen" in a.rules else None
+    extra_fn = anchor.eval_extra(model, cs, laps, pos, mean, std, vocabs["driver"]) if model.cfg.anchor else None
 
-    rows, gen_keep = [], {}
+    saved = dict(np.load(a.load_samples)) if a.load_samples else {}
+    rows, gen_keep, to_save = [], {}, {}
     for w in a.guidance:
-        g = torch.Generator(device=dev).manual_seed(0)
-        out = []
-        for i in range(0, len(tgt) * K, a.chunk):
-            c = {k: v[i:i + a.chunk].to(dev) for k, v in cond_all.items()}
-            out.append(diffusion.sample(model, c, steps=a.steps, guidance=w, generator=g))
-        gen = diffusion.postprocess((torch.cat(out) * std + mean).cpu().numpy()).reshape(len(tgt), K, 256, -1)
-        reps = np.stack([reduce(gen[j], tgt.loc[j, "session"], float(tgt.loc[j, "lap_length_m"]))
-                         for j in range(len(tgt))])
-        gen_keep[w] = reps
-        # judge every sample, not only the representative one
+        key = f"w{w:g}"
+        if key in saved:
+            gen = saved[key].astype(np.float32)[:len(cs)]
+        else:
+            gen = generate(model, vocabs, mean, std, cs, K, a.steps, w, dev, a.chunk, extra=extra_fn)
+        to_save[key] = gen.astype(np.float16)
         rep_k = lambda xs: [x for x in xs for _ in range(K)]  # noqa: E731
-        pk = judge_p(judge, jck, gen.reshape(len(tgt) * K, 256, -1), rep_k(jargs[0]), rep_k(jargs[1]),
-                     rep_k(cands), rep_k(list(tgt["driver"])), means, dev).reshape(len(tgt), K)
-        for j in range(len(tgt)):
-            m = metrics.compare(reps[j], tgt_laps[j], float(tgt.loc[j, "lap_length_m"]), bands)
-            rows.append({"driver": tgt.loc[j, "driver"], "team": tgt.loc[j, "team"], "circuit": tgt.loc[j, "circuit"],
-                         "session": tgt.loc[j, "session"], "method": f"model_w{w:g}",
-                         "target_lap_time": float(tgt.loc[j, "lap_time"]), **m, "judge_p": float(np.nanmean(pk[j])) if has_mate[j] else np.nan,
-                         "judge_acc": float((pk[j] > 0.5).mean()) if has_mate[j] else np.nan})
+        pk = judge_p(judge, jck, gen.reshape(len(cs) * K, 256, -1), rep_k(jargs[0]), rep_k(jargs[1]),
+                     rep_k(cands), rep_k(list(cs["driver"])), means, dev, calib).reshape(len(cs), K)
+        for rule in a.rules:
+            name = f"model_w{w:g}" + ("" if len(a.rules) == 1 else f"_{rule}")
+            reps = np.stack([reduce(gen[j], cs.loc[j, "session"], float(cs.loc[j, "lap_length_m"]), rule, chosen)
+                             for j in range(len(cs))])
+            if w == a.primary and rule == a.rules[0]:
+                gen_keep[w] = reps
+            for j in range(len(cs)):
+                rows.append({**{k: cs.loc[j, k] for k in ["driver", "team", "tag", "circuit", "session"]},
+                             "method": name, **score(reps[j], tgt_laps[j], float(cs.loc[j, "lap_length_m"]), bands),
+                             "judge_p": float(np.nanmean(pk[j])) if has_mate[j] else np.nan})
         print(f"guidance {w:g}: done ({(time.time() - t0) / 60:.1f} min)", flush=True)
+    if a.save_samples:
+        np.savez_compressed(a.save_samples, **to_save, target=cs["target"].to_numpy())
 
-    p_real = judge_p(judge, jck, tgt_laps, *jargs, cands, list(tgt["driver"]), means, dev)
-    p_mate = np.full(len(tgt), np.nan)
+    # car_only (both splits) and real-lap judge references
+    p_real = judge_p(judge, jck, tgt_laps, *jargs, cands, list(cs["driver"]), means, dev, calib)
+    p_mate = np.full(len(cs), np.nan)
     if has_mate.any():
-        p_mate[has_mate] = judge_p(judge, jck, mate_laps[has_mate], list(tgt["tag"][has_mate]),
-                                   list(tgt["circuit"][has_mate]), [cands[j] for j in np.where(has_mate)[0]],
-                                   list(tgt["driver"][has_mate]), means, dev)
+        idx = np.where(has_mate)[0]
+        p_mate[idx] = judge_p(judge, jck, mate_laps[idx], [jargs[0][i] for i in idx], [jargs[1][i] for i in idx],
+                              [cands[i] for i in idx], list(cs["driver"].iloc[idx]), means, dev, calib)
+    for j in np.where(has_mate)[0]:
+        rows.append({**{k: cs.loc[j, k] for k in ["driver", "team", "tag", "circuit", "session"]}, "method": "car_only",
+                     **score(mate_laps[j], tgt_laps[j], float(cs.loc[j, "lap_length_m"]), bands), "judge_p": p_mate[j]})
     res = pd.DataFrame(rows)
-    keys = ["driver", "circuit", "session"]
-    base_res = pd.read_csv(baselines.DETAIL).merge(tgt[keys], on=keys)
-    base_res = base_res.merge(tgt[keys].assign(p_real=p_real, p_mate=p_mate), on=keys)
-    base_res.loc[base_res["method"] == "car_only", "judge_p"] = base_res["p_mate"]
-    base_res.loc[base_res["method"] == "same_driver", "judge_p"] = np.nan
-    real = tgt[keys].assign(judge_p=p_real, method="real_target")
-    allres = pd.concat([base_res.drop(columns=["p_real", "p_mate"]), res, real], ignore_index=True)
+    real = cs[["driver", "team", "tag", "circuit", "session"]].assign(judge_p=p_real, method="real_target")
+    parts = [res, real]
+    if a.split == "test":   # the other baselines from baselines.py, on the same cases
+        other = pd.read_csv(baselines.DETAIL)
+        other = other[other["method"] != "car_only"].merge(cs[["driver", "circuit", "session", "tag"]],
+                                                            on=["driver", "circuit", "session"])
+        parts.insert(1, other)
+    allres = pd.concat(parts, ignore_index=True)
     allres.round(4).to_csv(os.path.join(ROOT, "reports", f"model_eval{a.tag}_detail.csv"), index=False)
-    text = summary(allres, a, ck, unknown, len(tgt), time.time() - t0)
+    text = summary(allres, a, ck, unknown, len(cs), time.time() - t0)
+    if len(cs) < n_all:
+        text = text.replace("\n\n", f"\nanchor model: {n_all - len(cs)} of {n_all} cases have no teammate lap "
+                            "(no reference) and are not generated; car_only has none there either\n\n", 1)
+    if a.select:
+        text += select_rules(allres, a)
     print(text)
     with open(os.path.join(ROOT, "reports", f"model_eval{a.tag}.txt"), "w", encoding="utf-8") as f:
         f.write(text)
     if a.viewer:
-        export_viewer(tgt, gen_keep)
+        export_viewer(cs, gen_keep)
 
 
-def paired_block(r: pd.DataFrame, model: str, ref: str = "car_only") -> str:
-    """Model minus ref on the headline metrics, per pair and overall (negative = model better)."""
+# ---------------------------------------------------------------- reporting
+
+def paired(r: pd.DataFrame, model: str, ref: str, groups: list[tuple[str, pd.Series]]) -> str:
+    """Model minus ref on the headline metrics per group (negative = model better)."""
     lines = []
-    for drv in [p[0] for p in splits.TEST_PAIRS] + [None]:
-        part = r if drv is None else r[r["driver"] == drv]
-        a = part[part["method"] == model].set_index(["driver", "circuit", "session"])
-        b = part[part["method"] == ref].set_index(["driver", "circuit", "session"])
+    for name, sel in groups:
+        part = r[sel]
+        a = part[part["method"] == model].set_index(KEYS)
+        b = part[part["method"] == ref].set_index(KEYS)
         idx = a.index.intersection(b.index)
         if not len(idx):
             continue
-        row = {"pair": drv or "all four", "cases": len(idx)}
+        row = {"group": name, "cases": len(idx)}
         for k in metrics.HEADLINE:
             pb = metrics.bootstrap_paired(a.loc[idx, k], b.loc[idx, k])
             row[baselines.HEAD_NAMES[k]] = f"{metrics.fmt_ci(pb['diff'], pb['lo'], pb['hi'])}, wins {pb['win_rate']:.0%}"
         lines.append(row)
-    return pd.DataFrame(lines).set_index("pair").to_string()
+    return pd.DataFrame(lines).set_index("group").to_string() if lines else "(no cases)"
 
 
-def judge_block(res: pd.DataFrame, models: list[str]) -> str:
-    """Mean P(test driver) from the within-car judge, per pair, with bootstrap intervals over cases."""
+def groups_for(r: pd.DataFrame, split: str) -> list[tuple[str, pd.Series]]:
+    if split == "test":
+        g = [(p[0], r["driver"] == p[0]) for p in splits.TEST_PAIRS]
+    else:
+        g = [(s, r["session"] == s) for s in ("Qualifying", "Race")]
+    return g + [("all", pd.Series(True, index=r.index))]
+
+
+def judge_block(r: pd.DataFrame, models: list[str], split: str) -> str:
     lines = []
-    for drv in [p[0] for p in splits.TEST_PAIRS] + [None]:
-        part = res if drv is None else res[res["driver"] == drv]
+    for name, sel in groups_for(r, split):
+        part = r[sel]
         if part.empty:
             continue
-        row = {"pair": drv or "all four"}
-        for m, name in [("real_target", "real lap of the driver"), ("car_only", "teammate's real lap")] + \
-                       [(m, m) for m in models]:
-            row[name] = metrics.fmt_ci(*metrics.bootstrap_mean(part.loc[part["method"] == m, "judge_p"]))
+        row = {"group": name}
+        for m, label in [("real_target", "real lap of the driver"), ("car_only", "teammate's real lap")] + \
+                        [(m, m) for m in models]:
+            row[label] = metrics.fmt_ci(*metrics.bootstrap_mean(part.loc[part["method"] == m, "judge_p"]))
         lines.append(row)
-    return pd.DataFrame(lines).set_index("pair").to_string()
+    return pd.DataFrame(lines).set_index("group").to_string()
+
+
+def signed_block(r: pd.DataFrame, methods: list[str]) -> str:
+    """Signed lap-time error (generated minus real): bias and spread per session type."""
+    t = r[r["method"].isin(methods)].groupby(["method", "session"])["lap_time_signed_s"].agg(["mean", "std", "count"])
+    return t.round(2).to_string()
 
 
 def summary(res, a, ck, unknown, n_cases, secs) -> str:
     out = io.StringIO()
-    out.write("Ghost laps on the held-out 2025 transfers vs. baselines\n")
-    out.write(f"checkpoint {a.ckpt} (step {ck['step']}), {a.samples} samples per case, {a.steps} DDIM steps, "
-              f"reduced by the baselines' rule; {n_cases} cases; {secs / 60:.1f} min\n")
-    if any(unknown.values()):
+    out.write(f"Ghost laps on {'the held-out 2025 transfers' if a.split == 'test' else 'validation sessions'} vs. baselines\n")
+    out.write(f"checkpoint {a.ckpt} (step {ck['step']}), {a.samples} samples per case, {a.steps} DDIM steps; "
+              f"reduction rules {a.rules}; {n_cases} cases; {secs / 60:.1f} min\n")
+    if a.load_samples:
+        out.write(f"samples loaded from {a.load_samples}\n")
+    if a.split == "test" and any(unknown.values()):
         out.write(f"conditions unknown to the model (encoded as UNK): {unknown}\n")
-    out.write("Intervals: 95% bootstrap over cases (10,000 resamples). Cases of one pair are correlated, so\n"
-              "the intervals are somewhat optimistic.\n\n")
-    r = baselines.complete_cases(res)
-    models = sorted(m for m in set(res["method"]) if m.startswith("model_"))
-    primary = f"model_w{a.primary:g}"
-    if primary not in models:
-        primary = models[0]
+    out.write("Intervals: 95% bootstrap over cases (10,000 resamples); cases of one driver are correlated, so the\n"
+              "intervals are somewhat optimistic.\n\n")
+    have = res.groupby(KEYS)["method"].transform(lambda m: "car_only" in set(m))
+    r = res[have]
+    models = [m for m in dict.fromkeys(res["method"]) if m.startswith("model_")]
+    primary = next((m for m in models if m.startswith(f"model_w{a.primary:g}")), models[0])
 
-    out.write(f"MAIN RESULT: model ({primary}) minus car_only (the new teammate in the same car), same cases.\n"
+    out.write(f"MAIN RESULT: {primary} minus car_only (the teammate's lap in the same car and session), same cases.\n"
               "Negative = the model is closer to the driver's real lap; 'wins' = share of cases where it is.\n")
-    out.write(paired_block(r, primary) + "\n\n")
-    out.write("Style: within-car judge, mean P(test driver) between the test driver and the new teammate\n"
-              "Calibrated per pair so that half of the teammate's real 2025 laps score below 0.5; the judge's\n"
-              "quality is in reports/teammate_judge.txt. Read the model against the two real-lap columns: a lap\n"
-              "with the driver's style should score near the driver's real lap and above the teammate's.\n")
-    out.write(judge_block(r if len(r) else res, [primary]) + "\n\n")
+    out.write(paired(r, primary, "car_only", groups_for(r, a.split)) + "\n\n")
+    out.write("Signed lap-time error, generated (or baseline) minus real: mean (bias) and std (spread), seconds\n")
+    out.write(signed_block(r, models + ["car_only"]) + "\n\n")
+    out.write("Style: within-car judge, mean P(driver) between the driver and the teammate"
+              + (" (calibrated per test pair)" if a.split == "test" else " (uncalibrated)") + ".\n"
+              "Read the model against the two real-lap columns.\n")
+    out.write(judge_block(r, models, a.split) + "\n\n")
 
     methods = [m for m in baselines.METHODS + models if m in set(r["method"])]
     for sess in (None, "Qualifying", "Race"):
@@ -257,20 +386,36 @@ def summary(res, a, ck, unknown, n_cases, secs) -> str:
         if part.empty:
             continue
         out.write(f"{'All sessions' if sess is None else sess}, headline (mean [95% CI] over "
-                  f"{part.groupby(['driver', 'circuit', 'session']).ngroups} cases)\n")
+                  f"{part.groupby(KEYS).ngroups} cases)\n")
         out.write(baselines.headline_table(part, methods) + "\n\n")
     t = r.groupby("method")[baselines.SECONDARY].mean().reindex(methods)
     out.write("All sessions, secondary metrics (mean over cases)\n" + t.round(2).to_string() + "\n\n")
-    others = [m for m in models if m != primary]
-    if others:
-        out.write("Sensitivity: other guidance values minus car_only (all four pairs)\n")
-        for m in others:
-            out.write(f"  {m}:\n" + "\n".join("    " + l for l in paired_block(r, m).splitlines()) + "\n")
-        out.write("Judge P(test driver) for other guidance values:\n" + judge_block(r, others) + "\n")
+    for m in models:
+        if m == primary:
+            continue
+        out.write(f"Also: {m} minus car_only\n" + paired(r, m, "car_only", groups_for(r, a.split)) + "\n\n")
     return out.getvalue()
 
 
-def export_viewer(tgt, gen_keep):
+def select_rules(res: pd.DataFrame, a) -> str:
+    """Per session type, the reduction rule with the lowest mean lap-time error (validation only)."""
+    if a.split != "val":
+        raise SystemExit("--select is for validation only")
+    out = io.StringIO()
+    out.write("Rule selection on validation (lowest mean lap-time error per session type):\n")
+    chosen = {}
+    for sess in ("Qualifying", "Race"):
+        part = res[(res["session"] == sess) & res["method"].str.startswith(f"model_w{a.primary:g}")]
+        t = part.groupby("method")["lap_time_s"].mean().sort_values()
+        out.write(f"  {sess}: " + ", ".join(f"{m.split('_', 2)[-1]} {v:.3f} s" for m, v in t.items()) + "\n")
+        chosen[sess] = t.index[0].split("_", 2)[-1]
+    with open(CHOSEN, "w") as f:
+        json.dump({**chosen, "chosen_on": f"validation, {a.ckpt}, tag {a.tag}"}, f, indent=1)
+    out.write(f"  chosen: {chosen} -> {CHOSEN}\n")
+    return out.getvalue()
+
+
+def export_viewer(cs, gen_keep):
     """Generated representative laps in the viewer's lap format, one file per session:
     viewer/data/generated/<tag>.json = {"laps": [...]}; the viewer adds them to that session."""
     import export_viewer
@@ -278,8 +423,8 @@ def export_viewer(tgt, gen_keep):
     os.makedirs(out_dir, exist_ok=True)
     per_tag: dict[str, list] = {}
     for w, reps in gen_keep.items():
-        for j in range(len(tgt)):
-            row = tgt.loc[j]
+        for j in range(len(cs)):
+            row = cs.loc[j]
             L = float(row["lap_length_m"])
             sp = metrics.phys(reps[j])["speed"]
             meta = {"id": f"gen:{row['tag']}:{row['driver']}:w{w:g}", "driver": row["driver"], "team": row["team"],

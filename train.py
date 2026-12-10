@@ -10,6 +10,9 @@ statistics) go to --out and training resumes from --out/last.pt with --resume.
   # real training, on the GPU, only when it is free
   .venv\\Scripts\\python train.py --device cuda --steps 200000 --batch 64 --amp --out checkpoints/dit
 
+  # session anchor model (anchor.py): teammate reference lap as input, guidance on the driver only
+  .venv\\Scripts\\python train.py --anchor --residual --device cuda --steps 60000 --batch 128 --amp --every 1000 --out checkpoints/anchor_res
+
 Stop cleanly at any time by creating the file <out>/STOP: the run saves last.pt and exits; start
 again with --resume (the STOP file is removed on start). Every --every steps it logs the train
 loss and the EMA model's loss on a fixed validation subset, and keeps the best one as best.pt.
@@ -27,6 +30,7 @@ import cpu_guard  # noqa: F401  (before torch)
 import numpy as np
 import torch
 
+import anchor
 import data
 import diffusion
 
@@ -76,8 +80,8 @@ def val_loss(model, val, mean, std, dev, batch=256, seed=0) -> float:
     model.eval()
     for i in range(0, len(val), batch):
         rows = list(range(i, min(i + batch, len(val))))
-        cond = {k: v.to(dev) for k, v in val.conditions(rows).items()}
-        x0 = (val.x[rows].float().to(dev) - mean) / std
+        cond = standardise_ref({k: v.to(dev) for k, v in val.conditions(rows).items()}, mean, std)
+        x0 = model.target((val.x[rows].float().to(dev) - mean) / std, cond)
         t = torch.rand(len(rows), generator=g).to(dev)
         noise = torch.randn(x0.shape, generator=g).to(dev)
         a, s = diffusion.alpha_sigma(t)
@@ -86,6 +90,14 @@ def val_loss(model, val, mean, std, dev, batch=256, seed=0) -> float:
         total += torch.nn.functional.mse_loss(model(xt, t, cond), v, reduction="sum").item()
         n += v.numel()
     return total / n
+
+
+def standardise_ref(cond: dict, mean, std) -> dict:
+    """The anchor reference lap enters the model standardised like the target lap."""
+    if "ref" in cond:
+        cond = dict(cond)
+        cond["ref"] = (cond["ref"] - mean) / std
+    return cond
 
 
 def main():
@@ -107,6 +119,10 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--warmup", type=int, default=1000)
     ap.add_argument("--val-laps", type=int, default=2048, help="fixed validation subset (0 = none)")
+    ap.add_argument("--anchor", action="store_true", help="session anchor model: teammate reference lap as input")
+    ap.add_argument("--residual", action="store_true", help="anchor: predict lap minus reference")
+    ap.add_argument("--guided", nargs="+", default=None,
+                    help="fields dropped for guidance (default: all for v1, driver only for --anchor)")
     a = ap.parse_args()
     dev = cpu_guard.device(a.device)
     torch.manual_seed(a.seed)
@@ -114,13 +130,20 @@ def main():
 
     vocabs = data.load_vocabs()
     idx = data.load_split("train")
-    if a.overfit:
-        idx = idx.sample(a.overfit, random_state=a.seed).reset_index(drop=True)
-    ds = data.LapDataset(idx, vocabs)
+    if a.anchor:
+        ds = anchor.AnchorDataset(idx, vocabs, fixed=bool(a.overfit), seed=a.seed).restrict(a.overfit, a.seed)
+    else:
+        if a.overfit:
+            idx = idx.sample(a.overfit, random_state=a.seed).reset_index(drop=True)
+        ds = data.LapDataset(idx, vocabs)
     mean, std = channel_stats(ds.x)
-    cfg = diffusion.Config(width=a.width, depth=a.depth, heads=a.heads,
+    guided = a.guided if a.guided is not None else (["driver"] if a.anchor else None)
+    cfg = diffusion.Config(width=a.width, depth=a.depth, heads=a.heads, anchor=a.anchor,
+                           residual=a.anchor and a.residual, guided=guided,
                            vocab_sizes={f: len(vocabs[f]) for f in data.COND_FIELDS})
     model = diffusion.LapDiT(cfg).to(dev)
+    if cfg.residual:
+        model.rstd.copy_(anchor.residual_std(ds, mean, std).to(dev))
     ema = copy.deepcopy(model).eval().requires_grad_(False)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.01)
     step, log = 0, []
@@ -136,7 +159,10 @@ def main():
     val = None
     if a.val_laps and not a.overfit:
         vi = data.load_split("val")
-        val = data.LapDataset(vi.sample(min(a.val_laps, len(vi)), random_state=0).reset_index(drop=True), vocabs)
+        if a.anchor:
+            val = anchor.AnchorDataset(vi, vocabs, fixed=True).restrict(a.val_laps, 0)
+        else:
+            val = data.LapDataset(vi.sample(min(a.val_laps, len(vi)), random_state=0).reset_index(drop=True), vocabs)
     best = min((e["val"] for e in log if "val" in e), default=float("inf"))
     stop = os.path.join(a.out, "STOP")
     if os.path.exists(stop):
@@ -150,9 +176,9 @@ def main():
     t0, run = time.time(), []
     while step < a.steps:
         for batch in loader:
-            batch = data.drop_conditions(batch, a.p_drop, g)
-            cond = {k: v.to(dev) for k, v in batch.items() if k != "x"}
-            x0 = (batch["x"].to(dev) - mean) / std
+            batch = data.drop_conditions(batch, a.p_drop, g, fields=cfg.guided)
+            cond = standardise_ref({k: v.to(dev) for k, v in batch.items() if k != "x"}, mean, std)
+            x0 = model.target((batch["x"].to(dev) - mean) / std, cond)
             with amp:
                 loss = diffusion.diffusion_loss(model, x0, cond)
             for grp in opt.param_groups:
