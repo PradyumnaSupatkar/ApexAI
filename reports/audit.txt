@@ -4,10 +4,9 @@ Ghost laps dataset audit
 Build: finished (DATASET DONE); 186/186 sessions processed of 186
 Laps skipped during extraction: {'slow': 7, 'edge_gap': 105, 'sparse': 1375, 'gap': 67, 'short': 12}
 Sessions with nothing extracted: 2025_Baku_Qualifying
-Broken outputs (empty npz or no csv; interrupted, then skipped as 'exists'): 2026_Melbourne_Race.npz
 Failed sessions: 0
 
-Total: 184 sessions, 127,854 laps
+Total: 185 sessions, 128,857 laps
 
 Sessions and laps per year
           sessions            laps       
@@ -16,17 +15,17 @@ year
 2023            22   22       6688  24237
 2024            24   24       6667  26507
 2025            23   24       6391  26182
-2026            23   22       6834  24348
-Weekends with only one of qualifying/race: 2025 Baku: only Race; 2026 Melbourne: only Qualifying
+2026            23   23       6834  25351
+Weekends with only one of qualifying/race: 2025 Baku: only Race
 
 Per lap flags (before cleaning)
-  pit out                         10,041  (7.9%)
-  pit in                           8,062  (6.3%)
+  pit out                         10,073  (7.8%)
+  pit in                           8,087  (6.3%)
   wet (rain or inter/wet tyre)     9,008  (7.0%)
   compound missing/unknown            34  (0.0%)
 
 Laps per driver-team-season (all sessions, before cleaning)
-  96 driver-team-season pairs; laps per pair: median 1528, min 62, max 1849
+  96 driver-team-season pairs; laps per pair: median 1534, min 62, max 1849
   Pairs with fewer than 200 laps (6):
     2024 DOO Alpine: 62
     2024 BEA Ferrari: 66
@@ -38,36 +37,36 @@ Laps per driver-team-season (all sessions, before cleaning)
   Laps per driver and year (all teams):
 year    2023  2024  2025  2026
 driver                        
-ALB     1454  1454  1607  1262
-ALO     1687  1717  1581  1182
-ANT        0     0  1607  1630
-BEA        0   207  1640  1350
-BOR        0     0  1461  1377
-BOT     1509  1591     0  1038
+ALB     1454  1454  1607  1319
+ALO     1687  1717  1581  1203
+ANT        0     0  1607  1688
+BEA        0   207  1640  1407
+BOR        0     0  1461  1434
+BOT     1509  1591     0  1053
 CAM        0     0     0   276
-COL        0   470  1206  1478
+COL        0   470  1206  1534
 DEV      668     0     0     0
 DOO        0    62   277     0
-GAS     1589  1588  1593  1520
-HAD        0     0  1647  1312
-HAM     1683  1730  1702  1588
+GAS     1589  1588  1593  1577
+HAD        0     0  1647  1322
+HAM     1683  1730  1702  1646
 HIR        0     0     0    79
 HUL     1555  1627  1534  1453
-LAW      354   433  1530  1565
-LEC     1563  1843  1756  1603
-LIN        0     0     0  1398
+LAW      354   433  1530  1622
+LEC     1563  1843  1756  1661
+LIN        0     0     0  1455
 MAG     1405  1483     0     0
-NOR     1620  1820  1809  1545
-OCO     1438  1532  1640  1118
-PER     1542  1579     0  1199
+NOR     1620  1820  1809  1603
+OCO     1438  1532  1640  1175
+PER     1542  1579     0  1254
 PIA     1543  1839  1767  1576
 RIC      495  1200     0     0
-RUS     1662  1849  1774  1565
-SAI     1663  1743  1580  1461
+RUS     1662  1849  1774  1623
+SAI     1663  1743  1580  1517
 SAR     1354   889     0     0
-STR     1482  1576  1525   926
+STR     1482  1576  1525   969
 TSU     1491  1593  1630   211
-VER     1700  1788  1707  1470
+VER     1700  1788  1707  1528
 ZHO     1468  1561     0     0
 
 Held-out transfer pairs (2025)
@@ -80,11 +79,11 @@ Held-out transfer pairs (2025)
   LAW x Racing Bulls 2025: 1,415 laps in 42 sessions
   TSU x Racing Bulls 2025:   147 laps in 4 sessions
   Other teams of these drivers, for the 'before' side:
-    HAM: 2023 Mercedes 1683, 2024 Mercedes 1730, 2025 Ferrari 1702, 2026 Ferrari 1588
+    HAM: 2023 Mercedes 1683, 2024 Mercedes 1730, 2025 Ferrari 1702, 2026 Ferrari 1646
     HUL: 2023 Haas F1 Team 1555, 2024 Haas F1 Team 1627, 2025 Kick Sauber 1534, 2026 Audi 1453
-    LAW: 2023 AlphaTauri 354, 2024 RB 433, 2025 Racing Bulls 1415, 2025 Red Bull Racing 115, 2026 Racing Bulls 1328, 2026 Red Bull Racing 237
-    OCO: 2023 Alpine 1438, 2024 Alpine 1532, 2025 Haas F1 Team 1640, 2026 Haas F1 Team 1118
-    SAI: 2023 Ferrari 1663, 2024 Ferrari 1743, 2025 Williams 1580, 2026 Williams 1461
+    LAW: 2023 AlphaTauri 354, 2024 RB 433, 2025 Racing Bulls 1415, 2025 Red Bull Racing 115, 2026 Racing Bulls 1385, 2026 Red Bull Racing 237
+    OCO: 2023 Alpine 1438, 2024 Alpine 1532, 2025 Haas F1 Team 1640, 2026 Haas F1 Team 1175
+    SAI: 2023 Ferrari 1663, 2024 Ferrari 1743, 2025 Williams 1580, 2026 Williams 1517
     TSU: 2023 AlphaTauri 1491, 2024 RB 1593, 2025 Racing Bulls 147, 2025 Red Bull Racing 1483, 2026 Racing Bulls 211
 
 Lap length per circuit (integrated from speed); outliers are > 3.0% from the circuit-year median
@@ -94,7 +93,7 @@ Lap length per circuit (integrated from speed); outliers are > 3.0% from the cir
              Imola  2931    4870.5           4868.6           4873.0       162          5.5                
  Spa-Francorchamps  4439    6939.9           6935.1           6944.1       252          5.7                
             Austin  5316    5437.0           5436.6           5437.6       351          6.6                
-         Melbourne  4210    5231.7           5227.4           5237.6       297          7.1                
+         Melbourne  5213    5229.9           5223.9           5237.4       306          5.9                
       Kuala Lumpur  1344    5478.2           5478.2           5478.2        67          5.0                
         Interlagos  6115    4239.6           4232.2           4247.8       275          4.5                
          Catalunya  5981    4627.1           4623.4           4630.0       262          4.4                
