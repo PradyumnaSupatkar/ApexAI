@@ -32,7 +32,10 @@ laps: [ {
 ```
 
 Generated laps from the model use the same lap record with `source: "generated"` and appear
-in the lap list with a "generated" tag. `export_viewer.lap_record()` builds a record from a
-normalised lap array, so model samples go through the same function.
+in the lap list with a "generated" tag. `evaluate.py --viewer` writes them to
+`data/generated/<tag>.json` (`{"laps": [...]}`); when that file exists, the viewer adds its laps
+to the session. A generated lap has no absolute position: `export_viewer.generated_record()`
+places it on the circuit's reference line, at the target lap's progress, shifted by the
+generated lateral offset.
 
 No team colours, logos or liveries: ghosts use a fixed neutral palette.
