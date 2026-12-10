@@ -1,0 +1,24 @@
+Driver-ID classifier (adversarial team head, weight 0.3)
+441,914 parameters; inputs speed, throttle, brake, lateral minus the session mean lap; CPU, 4 threads; 31 drivers (chance about 1/20 within a session)
+
+epoch 1: train loss 6.592, val top-1 0.165, top-3 0.344  (0.9 min)
+epoch 2: train loss 5.007, val top-1 0.265, top-3 0.480  (1.8 min)
+epoch 3: train loss 3.937, val top-1 0.281, top-3 0.544  (2.9 min)
+epoch 4: train loss 3.354, val top-1 0.343, top-3 0.605  (4.0 min)
+epoch 5: train loss 2.861, val top-1 0.343, top-3 0.617  (5.0 min)
+epoch 6: train loss 2.541, val top-1 0.382, top-3 0.642  (6.0 min)
+epoch 7: train loss 2.313, val top-1 0.384, top-3 0.644  (7.1 min)
+epoch 8: train loss 2.102, val top-1 0.400, top-3 0.658  (8.1 min)
+epoch 9: train loss 1.958, val top-1 0.404, top-3 0.654  (9.1 min)
+epoch 10: train loss 1.855, val top-1 0.409, top-3 0.656  (10.1 min)
+epoch 11: train loss 1.805, val top-1 0.408, top-3 0.654  (11.0 min)
+epoch 12: train loss 1.766, val top-1 0.408, top-3 0.654  (11.9 min)
+
+Validation (unseen sessions): top-1 0.408, top-3 0.654
+
+Held-out transfers (real 2025 laps in the new car, never seen in training):
+  HAM in Ferrari 2025: top-1 0.020, top-3 0.191, mean rank 9.9; most often predicted: LEC 65%, SAI 19%, PIA 3%
+  SAI in Williams 2025: top-1 0.028, top-3 0.129, mean rank 12.7; most often predicted: ALB 24%, OCO 11%, BEA 10%
+  OCO in Haas F1 Team 2025: top-1 0.477, top-3 0.749, mean rank 2.0; most often predicted: OCO 48%, BEA 16%, ALB 7%
+  HUL in Kick Sauber 2025: top-1 0.210, top-3 0.461, mean rank 6.0; most often predicted: HUL 21%, BOT 16%, BOR 8%
+  all four: top-1 0.187, top-3 0.387
