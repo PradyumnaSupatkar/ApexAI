@@ -54,6 +54,40 @@ def lap_record(lap_norm: np.ndarray, xyz: np.ndarray, meta: dict, source: str = 
             "drs": ri(p["drs"]), "t": [round(float(v), 3) for v in t]}
 
 
+def offset_path(ref: np.ndarray, s: np.ndarray, lateral_m: np.ndarray) -> np.ndarray:
+    """Positions [P, 3] at progress s (0..1) along a closed reference line [R, 3], shifted by a
+    signed lateral offset (m, + = left; the convention of clean.project)."""
+    R = len(ref)
+    f = (np.asarray(s, float) % 1.0) * R
+    j = np.floor(f).astype(int) % R
+    u = (f - np.floor(f))[:, None]
+    nxt = ref[(j + 1) % R]
+    base = ref[j] * (1 - u) + nxt * u
+    t = nxt[:, :2] - ref[j][:, :2]
+    t = t / np.maximum(np.hypot(t[:, 0], t[:, 1]), 1e-6)[:, None]
+    out = base.copy()
+    out[:, 0] += -t[:, 1] * lateral_m
+    out[:, 1] += t[:, 0] * lateral_m
+    return out
+
+
+def generated_record(lap_norm: np.ndarray, target: pd.Series, meta: dict) -> dict:
+    """Viewer record for a generated lap. The model generates the lateral offset, not absolute
+    coordinates: positions come from the circuit's reference line, at the progress of the target
+    lap's points, shifted by the generated offset."""
+    with np.load(os.path.join(CLEAN, target["tag"] + ".npz")) as z:
+        s = z["s_ref"][int(target["row"])]
+    with np.load(os.path.join(CLEAN, "reference", f"{int(target['circuit_key'])}_{int(target['year'])}.npz")) as z:
+        ref = z["xyz_m"]
+    xyz = offset_path(ref, s, metrics.phys(lap_norm)["lateral"])
+    m = dict(meta, year=int(target["year"]), lap_number=0)
+    rec = lap_record(lap_norm, xyz, m, source="generated")
+    rec["lap_number"] = None
+    rec["team_season"] = meta["team_season"]
+    rec["label"] = meta.get("label")
+    return rec
+
+
 def export_session(tag: str) -> dict | None:
     meta = pd.read_csv(os.path.join(CLEAN, tag + ".csv"))
     dry = meta[meta["split"] == "dry"].reset_index(drop=True)

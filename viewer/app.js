@@ -289,6 +289,11 @@ function refreshPickers(changed) {
 async function loadSession(tag) {
   state.playing = false; $("play").textContent = "Play";
   const doc = await loadJSON(`data/${tag}.json`);
+  // generated ghost laps for this session, if evaluate.py --viewer has written any
+  try {
+    const gen = await loadJSON(`data/generated/${tag}.json`);
+    doc.laps = doc.laps.concat(gen.laps).sort((a, b) => a.lap_time - b.lap_time);
+  } catch (e) { /* none for this session */ }
   state.doc = doc;
   buildTrack(doc.reference);
   const keep = new Set(state.selected.map((s) => s.lap.driver));
@@ -313,7 +318,7 @@ function renderLapList() {
     const s = state.selected.find((x) => x.lap.id === l.id);
     const gap = l.lap_time - best;
     const tag = l.source === "generated" ? '<span class="tag">generated</span>' : "";
-    return `<div class="lap ${s ? "on" : ""}" data-id="${l.id}" title="${l.team_season}, lap ${l.lap_number}, ${l.compound || "?"}">
+    return `<div class="lap ${s ? "on" : ""}" data-id="${l.id}" title="${l.team_season}, ${l.source === "generated" ? "generated" : "lap " + l.lap_number}, ${l.compound || "?"}">
       <span class="sw" style="background:${s ? s.color : "transparent"}"></span>
       <span class="drv">${l.driver}${tag}</span><span class="team">${l.team}</span>
       <span class="time">${gap ? "+" + gap.toFixed(3) : l.lap_time.toFixed(3)}</span></div>`;

@@ -9,12 +9,17 @@ statistics) go to --out and training resumes from --out/last.pt with --resume.
 
   # real training, on the GPU, only when it is free
   .venv\\Scripts\\python train.py --device cuda --steps 200000 --batch 64 --amp --out checkpoints/dit
+
+Stop cleanly at any time by creating the file <out>/STOP: the run saves last.pt and exits; start
+again with --resume (the STOP file is removed on start). Every --every steps it logs the train
+loss and the EMA model's loss on a fixed validation subset, and keeps the best one as best.pt.
 """
 from __future__ import annotations
 
 import argparse
 import copy
 import json
+import math
 import os
 import time
 
@@ -54,6 +59,35 @@ def load(path, device="cpu"):
     return model.to(device), vocabs, ck["mean"].to(device), ck["std"].to(device), ck
 
 
+def lr_at(step: int, base: float, warmup: int, total: int, floor: float = 0.1) -> float:
+    """Linear warmup, then cosine decay to floor * base at `total`."""
+    if step < warmup:
+        return base * (step + 1) / warmup
+    q = min(1.0, (step - warmup) / max(1, total - warmup))
+    return base * (floor + (1 - floor) * 0.5 * (1 + math.cos(math.pi * q)))
+
+
+@torch.no_grad()
+def val_loss(model, val, mean, std, dev, batch=256, seed=0) -> float:
+    """Diffusion loss of `model` on a fixed set of laps with fixed times and noise, so values
+    are comparable across checkpoints. Conditions are not dropped."""
+    g = torch.Generator().manual_seed(seed)
+    total, n = 0.0, 0
+    model.eval()
+    for i in range(0, len(val), batch):
+        rows = list(range(i, min(i + batch, len(val))))
+        cond = {k: v.to(dev) for k, v in val.conditions(rows).items()}
+        x0 = (val.x[rows].float().to(dev) - mean) / std
+        t = torch.rand(len(rows), generator=g).to(dev)
+        noise = torch.randn(x0.shape, generator=g).to(dev)
+        a, s = diffusion.alpha_sigma(t)
+        xt = a[:, None, None] * x0 + s[:, None, None] * noise
+        v = a[:, None, None] * noise - s[:, None, None] * x0
+        total += torch.nn.functional.mse_loss(model(xt, t, cond), v, reduction="sum").item()
+        n += v.numel()
+    return total / n
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--device", default="cpu")
@@ -71,6 +105,8 @@ def main():
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--every", type=int, default=500, help="log and checkpoint interval")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--warmup", type=int, default=1000)
+    ap.add_argument("--val-laps", type=int, default=2048, help="fixed validation subset (0 = none)")
     a = ap.parse_args()
     dev = cpu_guard.device(a.device)
     torch.manual_seed(a.seed)
@@ -97,6 +133,14 @@ def main():
         step, log, mean, std = ck["step"], ck["log"], ck["mean"], ck["std"]
         print(f"resumed at step {step}")
     mean, std = mean.to(dev), std.to(dev)
+    val = None
+    if a.val_laps and not a.overfit:
+        vi = data.load_split("val")
+        val = data.LapDataset(vi.sample(min(a.val_laps, len(vi)), random_state=0).reset_index(drop=True), vocabs)
+    best = min((e["val"] for e in log if "val" in e), default=float("inf"))
+    stop = os.path.join(a.out, "STOP")
+    if os.path.exists(stop):
+        os.remove(stop)
     print(f"{diffusion.n_params(model):,} parameters, {len(ds):,} laps, device {dev}", flush=True)
 
     loader = torch.utils.data.DataLoader(ds, batch_size=min(a.batch, len(ds)), shuffle=True, drop_last=True)
@@ -111,6 +155,8 @@ def main():
             x0 = (batch["x"].to(dev) - mean) / std
             with amp:
                 loss = diffusion.diffusion_loss(model, x0, cond)
+            for grp in opt.param_groups:
+                grp["lr"] = lr_at(step, a.lr, a.warmup, a.steps)
             opt.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
             scaler.unscale_(opt)
@@ -123,12 +169,25 @@ def main():
                     pe.lerp_(pm, 1 - d)
             run.append(loss.item())
             step += 1
-            if step % a.every == 0 or step == a.steps:
-                entry = {"step": step, "loss": float(np.mean(run)), "minutes": round((time.time() - t0) / 60, 2)}
+            stopping = os.path.exists(stop)
+            if step % a.every == 0 or step == a.steps or stopping:
+                entry = {"step": step, "loss": float(np.mean(run)), "lr": opt.param_groups[0]["lr"],
+                         "minutes": round((time.time() - t0) / 60, 2)}
+                if val is not None:
+                    entry["val"] = val_loss(ema, val, mean, std, dev)
+                if dev.type == "cuda":
+                    entry["gpu_mem_gb"] = round(torch.cuda.max_memory_allocated() / 2**30, 2)
                 log.append(entry)
                 run = []
                 print(json.dumps(entry), flush=True)
                 save(last, model, ema, opt, step, cfg, vocabs, mean.cpu(), std.cpu(), log)
+                if val is not None and entry["val"] < best:
+                    best = entry["val"]
+                    save(os.path.join(a.out, "best.pt"), model, ema, opt, step, cfg, vocabs, mean.cpu(), std.cpu(), log)
+            if stopping:
+                os.remove(stop)
+                print(f"stopped at step {step}, checkpoint saved", flush=True)
+                return
             if step >= a.steps:
                 break
     print("done")
