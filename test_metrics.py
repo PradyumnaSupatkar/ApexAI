@@ -18,7 +18,7 @@ def sample(n=2000, seed=0):
 
 def bands():
     idx, laps = sample()
-    return metrics.fit_bands(laps)
+    return metrics.fit_bands(laps, save=None)   # don't overwrite the real bands file
 
 
 def test_profile_time_matches_real_lap_time():
@@ -40,6 +40,21 @@ def test_identical_and_shifted():
     c[:, 2] = np.roll(a[:, 2], -3)            # brake 3 points earlier
     e = metrics.corner_errors(c, a, L)
     assert abs(e["braking_point_m"] - 3 * L / 255) < 0.5 * L / 255 + 1e-6, e
+
+
+def test_corner_errors_resolve_sub_grid_shifts():
+    """A lap shifted by a fraction of a grid point must give about that fraction, not 0 or 1 grid step."""
+    idx, laps = sample()
+    a, L = laps[1], float(idx["lap_length_m"][1])
+    ds = L / 255
+    x = np.arange(256)
+    for shift in (0.3, 0.5, 1.4):
+        b = a.copy()
+        b[:, 2] = np.interp(x + shift, x, a[:, 2], period=256)     # brake earlier by `shift` points
+        e = metrics.corner_errors(b, a, L)
+        assert abs(e["braking_point_m"] - shift * ds) < 0.15 * ds, (shift, e["braking_point_m"] / ds)
+    v = np.array([200.0, 120.0, 100.0, 110.0, 180.0])            # minimum between grid points
+    assert metrics.apex_speed(np.concatenate([v, np.full(251, 250.0)]), 2) < 100.0
 
 
 def test_corners_are_plausible():

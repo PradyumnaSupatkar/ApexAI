@@ -8,7 +8,8 @@ point i is at distance i / 255 * lap_length.
                        same lap length, so it measures speed, not distance noise
   channel_rmse         RMSE along the lap: speed (km/h), throttle (%), brake (%), lateral (m)
   corner_errors        at the main corners of the real lap (speed minima after a drop of at
-                       least MIN_DROP km/h): braking point (m) and apex (minimum) speed (km/h)
+                       least MIN_DROP km/h): braking point (m) and apex (minimum) speed (km/h),
+                       both interpolated between grid points
   realism              share of points that are physically possible: ranges, gear near an
                        integer, RPM/speed ratio inside the band seen in real laps for that gear,
                        no full throttle and full brake together, no gear jump over 2
@@ -68,34 +69,68 @@ def main_corners(speed_kmh: np.ndarray, min_drop: float = MIN_DROP, window: int 
     return out
 
 
-def braking_point(lap_p: dict, corner: int, look_back: int = 30) -> int:
-    """Index where braking for this corner starts: the first point of the last brake-on run before
-    the apex; if the brake never reaches BRAKE_ON, where speed starts to fall."""
+def _vertex(y0: float, y1: float, y2: float) -> tuple[float, float]:
+    """Offset (-0.5..0.5) and value of the extremum of the parabola through (-1, y0), (0, y1), (1, y2)."""
+    den = y0 - 2 * y1 + y2
+    if abs(den) < 1e-9:
+        return 0.0, float(y1)
+    off = float(np.clip(0.5 * (y0 - y2) / den, -0.5, 0.5))
+    return off, float(y1 - 0.25 * (y0 - y2) * off)
+
+
+def braking_point(lap_p: dict, corner: int, look_back: int = 30) -> float:
+    """Fractional index where braking for this corner starts: where the brake trace crosses
+    BRAKE_ON on the rising edge of the last brake-on run before the apex, interpolated linearly
+    between the two samples around the crossing. If the brake never reaches BRAKE_ON, the peak of
+    speed before the corner, refined by a parabola through its neighbours. Not wrapped to [0, N)."""
     idx = np.arange(corner - look_back, corner + 1) % N
-    brake = lap_p["brake"][idx] > BRAKE_ON
-    if brake.any():
-        last_on = np.where(brake)[0][-1]
-        k = last_on
-        while k > 0 and brake[k - 1]:
+    b = lap_p["brake"][idx]
+    on = b > BRAKE_ON
+    if on.any():
+        k = np.where(on)[0][-1]
+        while k > 0 and on[k - 1]:
             k -= 1
-        return int(idx[k])
+        if k == 0:
+            return float(corner - look_back)
+        b0, b1 = b[k - 1], b[k]
+        frac = (BRAKE_ON - b0) / (b1 - b0) if b1 != b0 else 1.0
+        return float(corner - look_back + k - 1 + np.clip(frac, 0, 1))
     sp = lap_p["speed"][idx]
-    return int(idx[int(np.argmax(sp))])
+    k = int(np.argmax(sp))
+    off = _vertex(sp[k - 1], sp[k], sp[k + 1])[0] if 0 < k < len(sp) - 1 else 0.0
+    return float(corner - look_back + k + off)
+
+
+def apex_speed(speed: np.ndarray, corner: int, half: int = 4) -> float:
+    """Minimum speed near the corner, refined by a parabola through the minimum and its neighbours."""
+    w = np.arange(corner - half, corner + half + 1) % N
+    v = speed[w]
+    k = int(np.argmin(v))
+    if 0 < k < len(v) - 1:
+        return min(float(v[k]), _vertex(v[k - 1], v[k], v[k + 1])[1])
+    return float(v[k])
 
 
 def corner_errors(pred: np.ndarray, true: np.ndarray, lap_length_m: float) -> dict:
+    """Braking-point (m) and apex-speed (km/h) errors at the main corners of the real lap, both
+    located between grid points (linear crossing of the brake threshold, parabolic minimum), so
+    the error is not limited to multiples of the grid spacing (lap_length / 255, about 20 m)."""
     p, t = phys(pred), phys(true)
     corners = main_corners(t["speed"])
     if not corners:
-        return {"braking_point_m": np.nan, "apex_speed_kmh": np.nan, "n_corners": 0}
+        return {"braking_point_m": np.nan, "apex_speed_kmh": np.nan, "braking_point_med_m": np.nan,
+                "apex_speed_med_kmh": np.nan, "n_corners": 0}
     ds = lap_length_m / (N - 1)
     bp, ap = [], []
     for c in corners:
-        d = (braking_point(p, c) - braking_point(t, c) + N // 2) % N - N // 2  # signed, wraps at the line
+        d = (braking_point(p, c) - braking_point(t, c) + N / 2) % N - N / 2  # signed, wraps at the line
         bp.append(abs(d) * ds)
-        w = np.arange(c - 4, c + 5) % N
-        ap.append(abs(p["speed"][w].min() - t["speed"][w].min()))
-    return {"braking_point_m": float(np.mean(bp)), "apex_speed_kmh": float(np.mean(ap)), "n_corners": len(corners)}
+        ap.append(abs(apex_speed(p["speed"], c) - apex_speed(t["speed"], c)))
+    # medians over corners as well: a few corners with an ambiguous braking zone (a brake dab,
+    # a different brake run picked) give errors of 50+ m and dominate the mean
+    return {"braking_point_m": float(np.mean(bp)), "apex_speed_kmh": float(np.mean(ap)),
+            "braking_point_med_m": float(np.median(bp)), "apex_speed_med_kmh": float(np.median(ap)),
+            "n_corners": len(corners)}
 
 
 def fit_bands(laps: np.ndarray, save: str | None = BANDS) -> dict:

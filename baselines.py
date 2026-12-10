@@ -99,7 +99,8 @@ def run():
 
 HEAD_NAMES = {"lap_time_s": "lap time error (s)", "braking_point_m": "braking point error (m)",
               "apex_speed_kmh": "apex speed error (km/h)"}
-SECONDARY = ["lap_time_pct", "rmse_speed", "rmse_throttle", "rmse_brake", "rmse_lateral", "realism"]
+SECONDARY = ["lap_time_pct", "braking_point_med_m", "apex_speed_med_kmh", "rmse_speed", "rmse_throttle", "rmse_brake",
+             "rmse_lateral", "realism"]
 
 
 def complete_cases(res: pd.DataFrame, need=("nearest_real", "car_only", "blend")) -> pd.DataFrame:
@@ -151,6 +152,16 @@ Reading the numbers
 - Corner errors barely separate the baselines: their braking-point and apex-speed intervals
   overlap each other and sit close to the noise floor. Lap time is the metric that separates
   methods; the corner metrics are mainly a check that a method is not worse than real laps.
+- Corner points are located between grid points (linear crossing of the brake threshold,
+  parabolic apex), so they are not limited to the 256-point grid (about 20 m). That changed
+  the noise floor only from 20.4 to 21.0 m: the grid was not the limit. On same-driver
+  qualifying pairs the median braking-point error per corner is 10 m, the mean 20 m, because
+  about 7% of corners are off by more than 50 m (an ambiguous braking zone: a dab of brake, a
+  different brake run). The source also limits it: at a typical braking speed of 264 km/h one
+  raw OpenF1 sample (3.7 Hz) covers 20 m. The per-case medians over corners
+  (braking_point_med_m, apex_speed_med_kmh) lower the levels but do not separate the
+  baselines either. Differences between drivers at single corners are below what this data
+  can measure.
 - Speed RMSE is reported but not a headline: it separates the methods by little (blend is only
   0.3 km/h from the noise floor) and it rewards averaged, smoothed laps over realistic ones.
 """)
