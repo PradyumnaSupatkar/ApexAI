@@ -8,6 +8,7 @@
   train       everything else
 
 Output: data/splits/laps.csv (one row per dry clean lap: where it is stored and its labels)
+        data/splits/vocab.json (condition vocabularies, from train only)
         reports/splits.txt
 
   .venv\\Scripts\\python splits.py
@@ -123,6 +124,8 @@ def main():
     check(d)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     d.to_csv(OUT, index=False)
+    import data  # vocabularies for the model, from train only
+    data.save_vocabs(data.build_vocabs(d[d["split"] == "train"].reset_index(drop=True)))
     text = report(d)
     print(text)
     os.makedirs(os.path.dirname(REPORT), exist_ok=True)
