@@ -150,3 +150,35 @@ def compare(pred: np.ndarray, true: np.ndarray, lap_length_m: float, bands: dict
     if bands is not None:
         out.update(realism(pred, bands))
     return out
+
+
+# ---------------------------------------------------------------- bootstrap over cases
+
+HEADLINE = ["lap_time_s", "braking_point_m", "apex_speed_kmh"]
+
+
+def bootstrap_mean(values, n_boot: int = 10000, seed: int = 0, level: float = 0.95) -> tuple[float, float, float]:
+    """Mean and percentile bootstrap interval, resampling cases with replacement."""
+    v = np.asarray(values, float)
+    v = v[~np.isnan(v)]
+    if len(v) == 0:
+        return float("nan"), float("nan"), float("nan")
+    rng = np.random.default_rng(seed)
+    means = v[rng.integers(0, len(v), (n_boot, len(v)))].mean(1)
+    a = (1 - level) / 2
+    return float(v.mean()), float(np.quantile(means, a)), float(np.quantile(means, 1 - a))
+
+
+def bootstrap_paired(a_vals, b_vals, n_boot: int = 10000, seed: int = 0, level: float = 0.95) -> dict:
+    """Paired comparison of two methods on the same cases (a - b; negative = a has the lower
+    error): mean difference with its bootstrap interval, and the share of cases a wins."""
+    a_vals, b_vals = np.asarray(a_vals, float), np.asarray(b_vals, float)
+    ok = ~(np.isnan(a_vals) | np.isnan(b_vals))
+    diff = a_vals[ok] - b_vals[ok]
+    m, lo, hi = bootstrap_mean(diff, n_boot, seed, level)
+    return {"diff": m, "lo": lo, "hi": hi, "win_rate": float((diff < 0).mean()) if len(diff) else float("nan"),
+            "n": int(ok.sum())}
+
+
+def fmt_ci(m: float, lo: float, hi: float, nd: int = 2) -> str:
+    return f"{m:.{nd}f} [{lo:.{nd}f}, {hi:.{nd}f}]"

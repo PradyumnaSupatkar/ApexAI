@@ -62,6 +62,19 @@ def test_realism_real_vs_noise():
     assert real > 0.95 and noise < 0.3, (real, noise)
 
 
+def test_bootstrap_intervals():
+    rng = np.random.default_rng(1)
+    v = rng.normal(1.0, 1.0, 400)
+    m, lo, hi = metrics.bootstrap_mean(v)
+    assert lo < m < hi and lo < 1.0 < hi and 0.1 < hi - lo < 0.4, (m, lo, hi)
+    assert metrics.bootstrap_mean([2.0, 2.0, 2.0]) == (2.0, 2.0, 2.0)
+    a = v + rng.normal(-0.3, 0.1, 400)                 # a is better than v on every case, by ~0.3
+    r = metrics.bootstrap_paired(a, v)
+    assert r["hi"] < 0 and abs(r["diff"] + 0.3) < 0.05 and r["win_rate"] > 0.95 and r["n"] == 400
+    r = metrics.bootstrap_paired([1.0, np.nan, 3.0], [1.5, 2.0, 2.0])
+    assert r["n"] == 2 and r["win_rate"] == 0.5
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

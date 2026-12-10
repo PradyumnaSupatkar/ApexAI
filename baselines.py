@@ -14,6 +14,7 @@ in the race. The model will be scored the same way (its samples reduced by the s
 Output: reports/baselines.txt, reports/baselines_detail.csv
 
   .venv\\Scripts\\python baselines.py
+  .venv\\Scripts\\python baselines.py --summary     # rewrite the report from the saved per-case CSV
 """
 from __future__ import annotations
 
@@ -96,40 +97,74 @@ def run():
     return res
 
 
+HEAD_NAMES = {"lap_time_s": "lap time error (s)", "braking_point_m": "braking point error (m)",
+              "apex_speed_kmh": "apex speed error (km/h)"}
+SECONDARY = ["lap_time_pct", "rmse_speed", "rmse_throttle", "rmse_brake", "rmse_lateral", "realism"]
+
+
+def complete_cases(res: pd.DataFrame, need=("nearest_real", "car_only", "blend")) -> pd.DataFrame:
+    """Rows of the cases (driver, circuit, session) where every method in `need` exists."""
+    full = res.groupby(["driver", "circuit", "session"])["method"].transform(lambda m: set(need) <= set(m))
+    return res[full]
+
+
+def headline_table(r: pd.DataFrame, methods: list[str], n_boot: int = 10000) -> str:
+    """Headline metrics per method: mean over cases with a 95% bootstrap interval over cases."""
+    rows = []
+    for m in methods:
+        g = r[r["method"] == m]
+        rows.append({"method": m, **{HEAD_NAMES[k]: metrics.fmt_ci(*metrics.bootstrap_mean(g[k], n_boot))
+                                     for k in metrics.HEADLINE}})
+    return pd.DataFrame(rows).set_index("method").to_string()
+
+
 def summary(res: pd.DataFrame) -> str:
     out = io.StringIO()
     out.write("Baselines on the held-out 2025 transfers (lower is better; realism higher is better)\n")
     out.write("One representative lap per circuit and session: fastest in qualifying, median in the race.\n")
-    out.write("Only circuit-sessions where all three baselines exist are averaged, so rows are comparable.\n\n")
-    full = res.groupby(["driver", "circuit", "session"])["method"].transform(
-        lambda m: {"nearest_real", "car_only", "blend"} <= set(m))
-    r = res[full]
+    out.write("Only circuit-sessions where all three baselines exist are averaged, so rows are comparable.\n")
+    out.write("Headline metrics: lap time and corner-level errors, mean over cases with a 95% bootstrap\n"
+              "interval (10,000 resamples of cases). Cases of one driver are correlated (same car, same\n"
+              "season), so the intervals are somewhat optimistic.\n\n")
+    r = complete_cases(res)
     n_cases = r.groupby(["driver", "circuit", "session"]).ngroups
     out.write(f"Cases: {n_cases} circuit-sessions over {r['driver'].nunique()} pairs "
               f"(of {res.groupby(['driver', 'circuit', 'session']).ngroups} with a target)\n\n")
-    for sess in ("Qualifying", "Race", None):
+    methods = [m for m in METHODS if m in set(r["method"])]
+    for sess in (None, "Qualifying", "Race"):
         part = r if sess is None else r[r["session"] == sess]
         title = "All sessions" if sess is None else sess
-        t = part.groupby("method")[SHOW].mean().reindex([m for m in METHODS if m in set(part["method"])])
-        out.write(f"{title} (mean over {part.groupby(['driver', 'circuit', 'session']).ngroups} cases)\n")
-        out.write(t.round(2).to_string() + "\n\n")
-    out.write("Per pair, all sessions (lap time error s / speed RMSE km/h):\n")
-    p = r.groupby(["driver", "method"])[["lap_time_s", "rmse_speed"]].mean().unstack("method")
+        out.write(f"{title}, headline (mean [95% CI] over {part.groupby(['driver', 'circuit', 'session']).ngroups} cases)\n")
+        out.write(headline_table(part, methods) + "\n\n")
+    t = r.groupby("method")[SECONDARY].mean().reindex(methods)
+    out.write("All sessions, secondary metrics (mean over cases)\n" + t.round(2).to_string() + "\n\n")
+    out.write("Per pair, all sessions: lap time error (s)\n")
+    p = r.groupby(["driver", "method"])["lap_time_s"].mean().unstack("method").reindex(columns=methods)
     out.write(p.round(2).to_string() + "\n")
     out.write("""
 Reading the numbers
-- Lap time: the new car explains more than the driver. car_only (teammate, same car) is about
-  0.5 s off, nearest_real (same driver, old car) about 1.3 s.
+- Lap time: the new car explains more than the driver. car_only (the teammate in the same car)
+  is about 0.5 s off, nearest_real (the same driver in the old car) about 1.3 s.
 - same_driver is the noise floor: two real laps of the same driver in the same car still differ
-  by about 0.2 s, 7 km/h speed RMSE and 20 m in braking points. Part of that is real lap-to-lap
-  variation, part is distance alignment (points are about 20 m apart, so a few metres of
-  misalignment in a braking zone moves speed a lot).
-- RMSE rewards averages: blend beats same_driver on speed RMSE because averaging two laps smooths
-  the profile. A generated lap must therefore also be judged on realism, corner errors and the
-  driver-ID classifier, not on RMSE alone.
+  by about 0.2 s and 20 m in braking points. Part of that is real lap-to-lap variation, part is
+  distance alignment (points are about 20 m apart).
+- Corner errors barely separate the baselines: their braking-point and apex-speed intervals
+  overlap each other and sit close to the noise floor. Lap time is the metric that separates
+  methods; the corner metrics are mainly a check that a method is not worse than real laps.
+- Speed RMSE is reported but not a headline: it separates the methods by little (blend is only
+  0.3 km/h from the noise floor) and it rewards averaged, smoothed laps over realistic ones.
 """)
     return out.getvalue()
 
 
+def summary_only():
+    """Rewrite the report from the saved per-case results, without recomputing."""
+    text = summary(pd.read_csv(DETAIL))
+    print(text)
+    with open(REPORT, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
 if __name__ == "__main__":
-    run()
+    import sys
+    summary_only() if "--summary" in sys.argv else run()

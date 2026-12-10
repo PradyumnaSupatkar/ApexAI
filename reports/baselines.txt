@@ -1,49 +1,60 @@
 Baselines on the held-out 2025 transfers (lower is better; realism higher is better)
 One representative lap per circuit and session: fastest in qualifying, median in the race.
 Only circuit-sessions where all three baselines exist are averaged, so rows are comparable.
+Headline metrics: lap time and corner-level errors, mean over cases with a 95% bootstrap
+interval (10,000 resamples of cases). Cases of one driver are correlated (same car, same
+season), so the intervals are somewhat optimistic.
 
 Cases: 172 circuit-sessions over 4 pairs (of 181 with a target)
 
-Qualifying (mean over 83 cases)
-              lap_time_s  lap_time_pct  rmse_speed  rmse_throttle  rmse_brake  rmse_lateral  braking_point_m  apex_speed_kmh  realism
-method                                                                                                                               
-nearest_real        1.00          1.20        7.73          10.75       17.15          0.39            18.70            4.85     0.98
-car_only            0.40          0.50        7.36          11.17       17.59          0.44            19.92            3.51     0.98
-blend               0.54          0.66        6.36           9.32       14.84          0.36            18.36            3.38     0.99
-same_driver         0.22          0.28        7.00          10.63       16.91          0.41            20.41            3.37     0.98
+All sessions, headline (mean [95% CI] over 172 cases)
+             lap time error (s) braking point error (m) apex speed error (km/h)
+method                                                                         
+nearest_real  1.27 [1.10, 1.45]    23.41 [20.15, 27.11]       5.30 [4.81, 5.84]
+car_only      0.51 [0.44, 0.58]    24.38 [20.76, 28.79]       4.40 [3.76, 5.46]
+blend         0.67 [0.57, 0.76]    23.79 [19.43, 29.07]       4.23 [3.56, 5.11]
+same_driver   0.22 [0.17, 0.27]    20.44 [17.66, 23.67]       3.29 [2.88, 3.93]
 
-Race (mean over 89 cases)
-              lap_time_s  lap_time_pct  rmse_speed  rmse_throttle  rmse_brake  rmse_lateral  braking_point_m  apex_speed_kmh  realism
-method                                                                                                                               
-nearest_real        1.53          1.69       10.93          14.91       20.06          0.36            27.81            5.72     0.99
-car_only            0.61          0.69        9.39          13.83       19.37          0.37            28.55            5.23     0.99
-blend               0.78          0.87        8.61          12.14       17.18          0.32            28.85            5.03     0.99
-same_driver         0.21          0.23        7.42          11.81       17.68          0.35            20.46            3.22     0.99
+Qualifying, headline (mean [95% CI] over 83 cases)
+             lap time error (s) braking point error (m) apex speed error (km/h)
+method                                                                         
+nearest_real  1.00 [0.78, 1.24]    18.70 [15.04, 23.38]       4.85 [4.36, 5.37]
+car_only      0.40 [0.33, 0.48]    19.92 [16.02, 25.04]       3.51 [3.26, 3.78]
+blend         0.54 [0.44, 0.66]    18.36 [13.79, 24.26]       3.38 [2.96, 3.98]
+same_driver   0.22 [0.18, 0.26]    20.41 [15.94, 26.11]       3.37 [2.69, 4.58]
 
-All sessions (mean over 172 cases)
-              lap_time_s  lap_time_pct  rmse_speed  rmse_throttle  rmse_brake  rmse_lateral  braking_point_m  apex_speed_kmh  realism
-method                                                                                                                               
-nearest_real        1.27          1.45        9.38          12.90       18.66          0.37            23.41            5.30     0.99
-car_only            0.51          0.60        8.41          12.55       18.51          0.40            24.38            4.40     0.99
-blend               0.67          0.77        7.52          10.78       16.05          0.34            23.79            4.23     0.99
-same_driver         0.22          0.26        7.22          11.24       17.31          0.38            20.44            3.29     0.99
+Race, headline (mean [95% CI] over 89 cases)
+             lap time error (s) braking point error (m) apex speed error (km/h)
+method                                                                         
+nearest_real  1.53 [1.28, 1.78]    27.81 [22.90, 33.34]       5.72 [4.90, 6.63]
+car_only      0.61 [0.50, 0.72]    28.55 [22.80, 35.79]       5.23 [4.06, 7.30]
+blend         0.78 [0.64, 0.94]    28.85 [21.93, 37.85]       5.03 [3.86, 6.63]
+same_driver   0.21 [0.13, 0.31]    20.46 [17.26, 24.02]       3.22 [2.87, 3.61]
 
-Per pair, all sessions (lap time error s / speed RMSE km/h):
-       lap_time_s                                   rmse_speed                                  
-method      blend car_only nearest_real same_driver      blend car_only nearest_real same_driver
-driver                                                                                          
-HAM          0.60     0.39         1.24        0.24       6.51     7.44         8.33        7.67
-HUL          0.73     0.52         1.28        0.23       7.50     8.08         9.22        7.30
-OCO          0.73     0.62         1.43        0.24       8.03     9.73         9.41        7.14
-SAI          0.61     0.50         1.14        0.14       8.07     8.37        10.57        6.78
+All sessions, secondary metrics (mean over cases)
+              lap_time_pct  rmse_speed  rmse_throttle  rmse_brake  rmse_lateral  realism
+method                                                                                  
+nearest_real          1.45        9.38          12.90       18.66          0.37     0.99
+car_only              0.60        8.41          12.55       18.51          0.40     0.99
+blend                 0.77        7.52          10.78       16.05          0.34     0.99
+same_driver           0.26        7.22          11.24       17.31          0.38     0.99
+
+Per pair, all sessions: lap time error (s)
+method  nearest_real  car_only  blend  same_driver
+driver                                            
+HAM             1.24      0.39   0.60         0.24
+HUL             1.28      0.52   0.73         0.23
+OCO             1.43      0.62   0.73         0.24
+SAI             1.14      0.50   0.61         0.14
 
 Reading the numbers
-- Lap time: the new car explains more than the driver. car_only (teammate, same car) is about
-  0.5 s off, nearest_real (same driver, old car) about 1.3 s.
+- Lap time: the new car explains more than the driver. car_only (the teammate in the same car)
+  is about 0.5 s off, nearest_real (the same driver in the old car) about 1.3 s.
 - same_driver is the noise floor: two real laps of the same driver in the same car still differ
-  by about 0.2 s, 7 km/h speed RMSE and 20 m in braking points. Part of that is real lap-to-lap
-  variation, part is distance alignment (points are about 20 m apart, so a few metres of
-  misalignment in a braking zone moves speed a lot).
-- RMSE rewards averages: blend beats same_driver on speed RMSE because averaging two laps smooths
-  the profile. A generated lap must therefore also be judged on realism, corner errors and the
-  driver-ID classifier, not on RMSE alone.
+  by about 0.2 s and 20 m in braking points. Part of that is real lap-to-lap variation, part is
+  distance alignment (points are about 20 m apart).
+- Corner errors barely separate the baselines: their braking-point and apex-speed intervals
+  overlap each other and sit close to the noise floor. Lap time is the metric that separates
+  methods; the corner metrics are mainly a check that a method is not worse than real laps.
+- Speed RMSE is reported but not a headline: it separates the methods by little (blend is only
+  0.3 km/h from the noise floor) and it rewards averaged, smoothed laps over realistic ones.
