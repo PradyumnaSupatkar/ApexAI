@@ -58,11 +58,13 @@ class Config:
     sigma0: float = 1.0        # prior sd of a driver's first-season effect (percent): the shrinkage
     experience: float = 0.0    # 0 = none; else an experience curve exp(-career races / experience)
     fit_sd: float = 0.0        # sd of a driver-team-season offset (driver-car fit), 0 = none
+    race_weight: float = 0.0   # 0 = qualifying only; else race-pace gaps join the fit as
+                               # race_gap = race_weight * (the same driver terms) + race noise
 
     def tag(self) -> str:
         return (f"nu{self.nu:g}_tau{self.tau:g}_s0{self.sigma0:g}_{self.penalty}"
                 + (f"{self.half_life:g}" if self.penalty == "exp" else "")
-                + f"_exp{self.experience:g}_fit{self.fit_sd:g}_wet{self.wet}_fuel{self.fuel_era}_out{self.outliers}")
+                + f"_exp{self.experience:g}_fit{self.fit_sd:g}" + (f"_race{self.race_weight:g}" if self.race_weight else "") + f"_wet{self.wet}_fuel{self.fuel_era}_out{self.outliers}")
 
 
 # ---------------------------------------------------------------- data
@@ -124,7 +126,9 @@ def _stint_position(st, drivers, seasons, rounds, orgs):
     return out_k, out_f, m["career_race"].fillna(0).to_numpy()
 
 
-def fit_rows(p: pd.DataFrame, cfg: Config) -> pd.DataFrame:
+def fit_rows(p: pd.DataFrame, cfg: Config, race: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Qualifying rows after the setting's filters, plus race-pace rows when race_weight > 0
+    (race rows: outliers over 5% dropped, the other filters are qualifying-only)."""
     keep = np.ones(len(p), dtype=bool)
     if cfg.wet == "drop":
         keep &= ~p["probably_wet"].to_numpy()
@@ -132,7 +136,10 @@ def fit_rows(p: pd.DataFrame, cfg: Config) -> pd.DataFrame:
         keep &= ~p["season"].between(2003, 2005).to_numpy()
     if cfg.outliers == "drop":
         keep &= ~p["outlier"].to_numpy()
-    return p[keep]
+    q = p[keep].assign(kind="quali")
+    if cfg.race_weight > 0 and race is not None:
+        q = pd.concat([q, race[~race["outlier"]].assign(kind="race")], ignore_index=True)
+    return q
 
 
 def f_exp(career: np.ndarray, cfg: Config) -> np.ndarray:
@@ -205,17 +212,23 @@ class Fit:
             X[np.arange(m), ga] += 1
             X[np.arange(m), gb] -= 1
         self.X, self.y = X, y
+        is_race = (p["kind"] == "race").to_numpy() if "kind" in p else np.zeros(m, dtype=bool)
+        if is_race.any():
+            X[is_race] *= cfg.race_weight
         w = np.ones(m)
-        s2 = max(np.var(y), 1e-4)
+        kinds = [k for k in (~is_race, is_race) if k.any()]
+        s2v = np.full(m, max(np.var(y), 1e-4))
         for _ in range(iters):
-            A = (X * w[:, None]).T @ X / s2 + P
-            b = (X * w[:, None]).T @ y / s2
+            A = (X * (w / s2v)[:, None]).T @ X + P
+            b = (X * (w / s2v)[:, None]).T @ y
             cf = linalg.cho_factor(A)
             beta = linalg.cho_solve(cf, b)
             r = y - X @ beta
             if cfg.nu > 0:
-                w = (cfg.nu + 1) / (cfg.nu + r ** 2 / s2)
-            s2 = max(float(np.sum(w * r ** 2) / m), 1e-6)
+                w = (cfg.nu + 1) / (cfg.nu + r ** 2 / s2v)
+            for k in kinds:     # one noise scale per kind of gap
+                s2v[k] = max(float(np.sum(w[k] * r[k] ** 2) / k.sum()), 1e-6)
+        s2 = float(s2v[~is_race][0]) if (~is_race).any() else float(s2v[0])
         self.beta, self.s2, self.w = beta, s2, w
         self.cov = linalg.cho_solve(cf, np.eye(n))
         # noise variance of one session's gap (Student-t: nu/(nu-2) sigma^2)
@@ -314,8 +327,8 @@ def chain(p: pd.DataFrame, a: str, b: str, Y: int) -> float:
 
 
 def backtest_season(args) -> list[dict]:
-    p, cfg, Y = args
-    train = fit_rows(p[p["season"] < Y], cfg)
+    p, cfg, Y, race = args if len(args) == 4 else (*args, None)
+    train = fit_rows(p[p["season"] < Y], cfg, race[race["season"] < Y] if race is not None else None)
     us = units(p, Y)
     if not us:
         return []
@@ -341,8 +354,8 @@ def backtest_season(args) -> list[dict]:
     return rows
 
 
-def backtest(p: pd.DataFrame, cfg: Config, years, pool=None) -> pd.DataFrame:
-    jobs = [(p, cfg, Y) for Y in years]
+def backtest(p: pd.DataFrame, cfg: Config, years, pool=None, race: pd.DataFrame | None = None) -> pd.DataFrame:
+    jobs = [(p, cfg, Y, race) for Y in years]
     res = pool.map(backtest_season, jobs) if pool else list(map(backtest_season, jobs))
     return pd.DataFrame([r for rs in res for r in rs])
 
@@ -383,7 +396,8 @@ def main():
     a = ap.parse_args()
     p = load_pairs(a.kind)
     cfg = Config(**json.loads(a.config))
-    r = backtest(p, cfg, range(a.years[0], a.years[1] + 1))
+    race = load_pairs("race") if cfg.race_weight > 0 else None
+    r = backtest(p, cfg, range(a.years[0], a.years[1] + 1), race=race)
     print(cfg.tag())
     print(summarise(r, f"{a.kind} backtest {a.years}"))
     if a.out:

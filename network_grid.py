@@ -50,15 +50,19 @@ def complexity(c: N.Config) -> tuple:
     return (terms, c.sigma0, c.tau, c.fit_sd)
 
 
+_R = None
+
+
 def _init():
-    global _P
+    global _P, _R
     _P = N.load_pairs("quali")
+    _R = N.load_pairs("race")
 
 
 def _job(args):
     cfg, Y = args
     p = _P
-    train = N.fit_rows(p[p["season"] < Y], cfg)
+    train = N.fit_rows(p[p["season"] < Y], cfg, _R[_R["season"] < Y])
     us = N.units(p, Y)
     rows = []
     fit = None

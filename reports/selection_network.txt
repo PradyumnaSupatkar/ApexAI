@@ -73,3 +73,21 @@ Development choices: a full grid, chosen by the lowest development MAE of the se
   score it on that season (leave one season out).
 Stop rule (from the brief): if the nested development estimate of network minus zero does not
   beat zero (CI entirely below 0), stop, report, and ask the owner before the test run.
+
+----------------------------------------------------------------------------------------------
+Amendment 1 (2026-12-12, before any fit on 2010+), after the development grid
+(reports/network_dev.txt): the original procedure matches zero-gap on development
+(nested +0.051 [-0.030, +0.137], nested MAE 0.440; in-sample best 0.370). The stop rule was
+reported to the owner, who asked to keep working.
+
+One principled change is tried, on development only: race pace as a second view of the same
+driver effects (race gap = race_weight x the same driver, penalty and offset terms + its own
+noise scale). Race pace exists for every race 1996-2009, while qualifying times are sparse
+before 2003. Grid (108 settings): Student-t nu 4, wet dropped, 2003-2005 kept, no experience
+term; tau {0.05, 0.1}; sigma0 {0.1, 0.15, 0.25} (0.1 extends the grid: the original best sat at
+its edge, 0.15); fit_sd {0, 0.3}; penalty {none, exp h=4, exp h=12}; race_weight {0, 0.5, 1}.
+Decision rule: the test run uses the setting with the lowest in-sample development MAE in this
+108-setting grid if its procedure's nested leave-one-season-out MAE is below 0.440 (the original
+procedure's); otherwise the original chosen setting
+(nu4_tau0.05_s00.15_exp4_exp0_fit0_wetdrop_fuelkeep_outkeep). After this, the test era
+(2010-2024) is run once with that setting. No further development changes.
