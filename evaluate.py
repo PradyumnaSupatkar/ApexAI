@@ -89,12 +89,14 @@ def build_cases(d: pd.DataFrame, split: str, n_val: int = 0, seed: int = 0) -> p
         pool = v
     cs = d.loc[rows].copy()
     cs["target"] = rows
-    mate, mates = [], []
+    mate, mates, near = [], [], []
     for _, r in cs.iterrows():
         g = pool[(pool["tag"] == r["tag"]) & (pool["team_season"] == r["team_season"]) & (pool["driver"] != r["driver"])]
         mates.append(sorted(set(g["driver"])))
         mate.append(baselines.representative(g, r["session"]) if len(g) else -1)
-    cs["mate"], cs["mates"] = mate, mates
+        # the teammate's lap nearest in lap number to the target lap (car_only_nearest baseline)
+        near.append(int((g["lap_number"] - r["lap_number"]).abs().idxmin()) if len(g) else -1)
+    cs["mate"], cs["mates"], cs["mate_near"] = mate, mates, near
     return cs.reset_index(drop=True)
 
 
@@ -105,7 +107,7 @@ def generate(model, vocabs, mean, std, cs: pd.DataFrame, K: int, steps: int, w: 
     """K post-processed samples per case at the target laps' conditions: [n, K, 256, C] float32.
     `extra(case_rows) -> dict` adds model-specific inputs per sample (the anchor model's reference
     lap); such a model's `decode(x, cond, mean, std)` maps its output back to a lap."""
-    ds = data.LapDataset(cs.drop(columns=["target", "mate", "mates", "mate_driver"], errors="ignore"), vocabs)
+    ds = data.LapDataset(cs.drop(columns=["target", "mate", "mates", "mate_driver", "mate_near"], errors="ignore"), vocabs)
     base = ds.conditions(list(range(len(cs))))
     cond_all = {k: v.repeat_interleave(K) for k, v in base.items()}
     g = torch.Generator(device=dev).manual_seed(seed)
@@ -245,7 +247,7 @@ def main():
     unknown = {f: int((vocabs[f].encode(cs[f]) == 0).sum()) for f in data.COND_FIELDS}
     K = a.samples
     chosen = load_chosen() if "chosen" in a.rules else None
-    extra_fn = anchor.eval_extra(model, cs, laps, pos, mean, std, vocabs["driver"]) if model.cfg.anchor else None
+    extra_fn = anchor.eval_extra(model, cs, laps, pos, mean, std, vocabs, d) if model.cfg.anchor else None
 
     saved = dict(np.load(a.load_samples)) if a.load_samples else {}
     rows, gen_keep, to_save = [], {}, {}
@@ -283,6 +285,10 @@ def main():
     for j in np.where(has_mate)[0]:
         rows.append({**{k: cs.loc[j, k] for k in ["driver", "team", "tag", "circuit", "session"]}, "method": "car_only",
                      **score(mate_laps[j], tgt_laps[j], float(cs.loc[j, "lap_length_m"]), bands), "judge_p": p_mate[j]})
+        # stronger baseline: the teammate's lap nearest in lap number to the target lap (same fuel and tyre phase)
+        rows.append({**{k: cs.loc[j, k] for k in ["driver", "team", "tag", "circuit", "session"]},
+                     "method": "car_only_nearest", **score(laps[pos[cs.loc[j, "mate_near"]]], tgt_laps[j],
+                                                           float(cs.loc[j, "lap_length_m"]), bands)})
     res = pd.DataFrame(rows)
     real = cs[["driver", "team", "tag", "circuit", "session"]].assign(judge_p=p_real, method="real_target")
     parts = [res, real]
@@ -374,13 +380,16 @@ def summary(res, a, ck, unknown, n_cases, secs) -> str:
               "Negative = the model is closer to the driver's real lap; 'wins' = share of cases where it is.\n")
     out.write(paired(r, primary, "car_only", groups_for(r, a.split)) + "\n\n")
     out.write("Signed lap-time error, generated (or baseline) minus real: mean (bias) and std (spread), seconds\n")
-    out.write(signed_block(r, models + ["car_only"]) + "\n\n")
+    out.write(signed_block(r, models + ["car_only", "car_only_nearest"]) + "\n\n")
+    out.write(f"Also: {primary} minus car_only_nearest (the teammate's lap nearest in lap number to the target lap,\n"
+              "a stronger baseline that uses the target lap's place in the session)\n"
+              + paired(r, primary, "car_only_nearest", groups_for(r, a.split)) + "\n\n")
     out.write("Style: within-car judge, mean P(driver) between the driver and the teammate"
               + (" (calibrated per test pair)" if a.split == "test" else " (uncalibrated)") + ".\n"
               "Read the model against the two real-lap columns.\n")
     out.write(judge_block(r, models, a.split) + "\n\n")
 
-    methods = [m for m in baselines.METHODS + models if m in set(r["method"])]
+    methods = [m for m in baselines.METHODS + ["car_only_nearest"] + models if m in set(r["method"])]
     for sess in (None, "Qualifying", "Race"):
         part = r if sess is None else r[r["session"] == sess]
         if part.empty:

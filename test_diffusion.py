@@ -150,6 +150,64 @@ def test_anchor_model_shapes_residual_and_driver_only_guidance():
     assert (b["driver"] == 0).all() and torch.equal(b["circuit"], c["circuit"]) and torch.equal(b["tyre_known"], c["tyre_known"])
 
 
+def test_device_batches_match_the_datasets():
+    import anchor
+    idx = data.load_split("train")
+    idx = idx[idx["tag"].isin(sorted(set(idx["tag"]))[:2])].reset_index(drop=True)
+    v = data.load_vocabs()
+    ads = anchor.AnchorDataset(idx, v)
+    db = train.DeviceBatches(ads, torch.device("cpu"))
+    b = next(db.epoch(16))
+    assert b["x"].shape == (16, 256, 7) and b["ref"].shape == (16, 256, 7)
+    # every reference is a teammate's lap from the same session
+    for k in range(16):
+        xi = b["x"][k]
+        i = next(int(i) for i in ads.keep if torch.equal(ads.base.x[int(i)].float(), xi))
+        js = [int(j) for j in ads.cands[i]]
+        assert any(torch.equal(ads.base.x[j].float(), b["ref"][k]) for j in js)
+        assert b["ref_driver"][k] != b["driver"][k]
+    db1 = train.DeviceBatches(data.LapDataset(idx, v), torch.device("cpu"))
+    n = sum(len(x["x"]) for x in db1.epoch(32))
+    assert n == (len(idx) // 32) * 32
+
+
+def test_wide_references_and_metadata():
+    import anchor
+    idx = data.load_split("train")
+    idx = idx[idx["tag"].isin([t for t in sorted(set(idx["tag"])) if t.endswith("Race")][:2])].reset_index(drop=True)
+    v = data.load_vocabs()
+    ads = anchor.AnchorDataset(idx, v, wide=1.0)
+    db = train.DeviceBatches(ads, torch.device("cpu"))
+    lap = torch.from_numpy(ads.meta["lap"])
+    far = 0
+    for b in [next(db.epoch(256)) for _ in range(3)]:
+        m = b["ref_meta"]
+        assert m.shape == (256, 5) and torch.isfinite(m).all()
+        lt, lr = m[:, 0] * anchor.LAP_SCALE, m[:, 1] * anchor.LAP_SCALE
+        assert torch.allclose(m[:, 2] * anchor.GAP_SCALE, lt - lr, atol=1e-3)
+        assert set(lt.round().long().tolist()) <= set(lap.round().long().tolist())
+        far += int(((lt - lr).abs() > 10).sum())
+    assert far > 50, far          # wide draws reach references from other phases of the race
+    narrow = train.DeviceBatches(anchor.AnchorDataset(idx, v, wide=0.0), torch.device("cpu"))
+    b = next(narrow.epoch(256))
+    gap = (b["ref_meta"][:, 2] * anchor.GAP_SCALE).abs()
+    assert gap.median() <= 3, gap.median()      # near in the typical case (the teammate may have no lap nearby)
+
+
+def test_ref_meta_model():
+    s = vocab_sizes()
+    cfg = diffusion.Config(width=64, depth=2, heads=2, vocab_sizes=s, anchor=True, residual=True, guided=["driver"],
+                           ref_meta=True)
+    m = diffusion.LapDiT(cfg)
+    c = anchor_cond(4, s)
+    c["ref_meta"], c["ref_compound"] = torch.rand(4, 5), torch.randint(0, s["compound"], (4,))
+    x = torch.randn(4, 256, 7)
+    diffusion.diffusion_loss(m, x, c).backward()
+    assert m.meta[0].weight.grad is not None
+    u = diffusion.uncond_like(c, cfg.guided)
+    assert torch.equal(u["ref_meta"], c["ref_meta"]) and torch.equal(u["ref_compound"], c["ref_compound"])
+
+
 def test_v1_checkpoint_still_loads():
     p = os.path.join(train.ROOT, "checkpoints", "dit", "best.pt")
     if os.path.exists(p):

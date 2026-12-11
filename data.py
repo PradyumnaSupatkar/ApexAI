@@ -126,7 +126,7 @@ def drop_conditions(batch: dict, p: float, generator: torch.Generator | None = N
     else:
         all_drop = torch.zeros(n, dtype=torch.bool)
     for f in fields:
-        drop = (torch.rand(n, generator=generator) < p) | all_drop
+        drop = ((torch.rand(n, generator=generator) < p) | all_drop).to(batch["driver"].device)
         if f == "tyre":
             out["tyre_known"] = batch["tyre_known"] & ~drop
         else:

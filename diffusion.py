@@ -23,6 +23,9 @@ import torch.nn.functional as F
 import data
 
 
+META_DIM = 5   # anchor.ref_meta: target lap no., reference lap no., their gap, reference tyre age, age known
+
+
 @dataclass
 class Config:
     channels: int = len(data.CHANNELS)
@@ -37,6 +40,7 @@ class Config:
     anchor: bool = False              # session anchor: a teammate reference lap as extra input (anchor.py)
     residual: bool = False            # anchor only: predict (lap - reference) / residual std
     guided: list | None = None        # condition fields dropped for guidance; None = all (v1)
+    ref_meta: bool = False            # anchor: the reference's metadata (lap numbers, tyre age, compound) as inputs
 
 
 def timestep_embedding(t: torch.Tensor, dim: int) -> torch.Tensor:
@@ -84,6 +88,9 @@ class LapDiT(nn.Module):
         self.inp = nn.Linear(p * C * (2 if cfg.anchor else 1), w)
         if cfg.anchor:
             self.ref_emb = nn.Embedding(cfg.vocab_sizes["driver"], w)   # who drove the reference lap
+        if cfg.ref_meta:   # where the target and the reference sit in the session, and the reference's tyres
+            self.meta = nn.Sequential(nn.Linear(META_DIM, w), nn.SiLU(), nn.Linear(w, w))
+            self.ref_compound = nn.Embedding(cfg.vocab_sizes["compound"], w)
         if cfg.residual:
             self.register_buffer("rstd", torch.ones(C))
         self.pos = nn.Parameter(torch.randn(1, self.tokens, w) * 0.02)
@@ -105,6 +112,8 @@ class LapDiT(nn.Module):
             c = c + self.emb[f](cond[f])
         if self.cfg.anchor:
             c = c + self.ref_emb(cond["ref_driver"])
+        if self.cfg.ref_meta:
+            c = c + self.meta(cond["ref_meta"].float()) + self.ref_compound(cond["ref_compound"])
         tyre = self.tyre(cond["tyre_age"][:, None].float())
         return c + torch.where(cond["tyre_known"][:, None], tyre, self.tyre_null.expand_as(tyre))
 

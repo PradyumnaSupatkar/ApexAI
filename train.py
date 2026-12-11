@@ -92,6 +92,53 @@ def val_loss(model, val, mean, std, dev, batch=256, seed=0) -> float:
     return total / n
 
 
+class DeviceBatches:
+    """All training laps and labels held on the device; batches are gathered there by index, so no
+    CPU data loader limits the GPU. Same items as LapDataset / AnchorDataset (random reference among
+    the candidates for the anchor model)."""
+
+    def __init__(self, ds, dev, seed: int = 0):
+        self.anchor = isinstance(ds, anchor.AnchorDataset)
+        base = ds.base if self.anchor else ds
+        self.dev = dev
+        self.x = base.x.to(dev)
+        self.labels = {f: base.labels[f].to(dev) for f in data.COND_FIELDS}
+        self.tyre_age, self.tyre_known = base.tyre_age.to(dev), base.tyre_known.to(dev)
+        if self.anchor:
+            self.keep = torch.from_numpy(ds.keep).to(dev)
+            self.cands, self.n_all, self.n_near = (t.to(dev) for t in anchor.padded_candidates(ds))
+            self.wide = ds.wide
+            self.meta = {k: torch.from_numpy(v).to(dev) for k, v in ds.meta.items()}
+        else:
+            self.keep = torch.arange(len(base), device=dev)
+        self.g = torch.Generator(device=dev).manual_seed(seed)
+
+    def __len__(self):
+        return len(self.keep)
+
+    def epoch(self, batch: int):
+        perm = torch.randperm(len(self.keep), device=self.dev, generator=self.g)
+        for i in range(0, len(perm) - batch + 1, batch):
+            yield self.gather(perm[i:i + batch])
+
+    def gather(self, ks: torch.Tensor) -> dict:
+        i = self.keep[ks]
+        item = {f: self.labels[f][i] for f in data.COND_FIELDS}
+        item["x"] = self.x[i].float()
+        item["tyre_age"], item["tyre_known"] = self.tyre_age[i], self.tyre_known[i]
+        if self.anchor:
+            wide = torch.rand(len(ks), device=self.dev, generator=self.g) < self.wide
+            n = torch.where(wide, self.n_all[ks], self.n_near[ks])
+            r = (torch.rand(len(ks), device=self.dev, generator=self.g) * n).long().clamp(max=self.cands.shape[1] - 1)
+            j = self.cands[ks, r]
+            item["ref"] = self.x[j].float()
+            item["ref_driver"] = self.labels["driver"][j]
+            item["ref_compound"] = self.labels["compound"][j]
+            m = self.meta
+            item["ref_meta"] = anchor.ref_meta(m["lap"][i], m["lap"][j], m["age"][j], m["known"][j])
+        return item
+
+
 def standardise_ref(cond: dict, mean, std) -> dict:
     """The anchor reference lap enters the model standardised like the target lap."""
     if "ref" in cond:
@@ -121,6 +168,8 @@ def main():
     ap.add_argument("--val-laps", type=int, default=2048, help="fixed validation subset (0 = none)")
     ap.add_argument("--anchor", action="store_true", help="session anchor model: teammate reference lap as input")
     ap.add_argument("--residual", action="store_true", help="anchor: predict lap minus reference")
+    ap.add_argument("--ref-meta", action="store_true", help="anchor: reference metadata (lap numbers, tyres) as inputs")
+    ap.add_argument("--wide", type=float, default=0.0, help="anchor: share of references drawn from the whole session")
     ap.add_argument("--guided", nargs="+", default=None,
                     help="fields dropped for guidance (default: all for v1, driver only for --anchor)")
     a = ap.parse_args()
@@ -131,7 +180,7 @@ def main():
     vocabs = data.load_vocabs()
     idx = data.load_split("train")
     if a.anchor:
-        ds = anchor.AnchorDataset(idx, vocabs, fixed=bool(a.overfit), seed=a.seed).restrict(a.overfit, a.seed)
+        ds = anchor.AnchorDataset(idx, vocabs, fixed=bool(a.overfit), seed=a.seed, wide=a.wide).restrict(a.overfit, a.seed)
     else:
         if a.overfit:
             idx = idx.sample(a.overfit, random_state=a.seed).reset_index(drop=True)
@@ -139,13 +188,13 @@ def main():
     mean, std = channel_stats(ds.x)
     guided = a.guided if a.guided is not None else (["driver"] if a.anchor else None)
     cfg = diffusion.Config(width=a.width, depth=a.depth, heads=a.heads, anchor=a.anchor,
-                           residual=a.anchor and a.residual, guided=guided,
+                           residual=a.anchor and a.residual, guided=guided, ref_meta=a.anchor and a.ref_meta,
                            vocab_sizes={f: len(vocabs[f]) for f in data.COND_FIELDS})
     model = diffusion.LapDiT(cfg).to(dev)
     if cfg.residual:
         model.rstd.copy_(anchor.residual_std(ds, mean, std).to(dev))
     ema = copy.deepcopy(model).eval().requires_grad_(False)
-    opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.01)
+    opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.01, fused=dev.type == "cuda")
     step, log = 0, []
     last = os.path.join(a.out, "last.pt")
     if a.resume and os.path.exists(last):
@@ -153,6 +202,8 @@ def main():
         model.load_state_dict(ck["model"])
         ema.load_state_dict(ck["ema"])
         opt.load_state_dict(ck["opt"])
+        for grp in opt.param_groups:   # a checkpoint from a non-fused optimiser must not switch fusing off
+            grp["fused"], grp["foreach"] = dev.type == "cuda", None
         step, log, mean, std = ck["step"], ck["log"], ck["mean"], ck["std"]
         print(f"resumed at step {step}")
     mean, std = mean.to(dev), std.to(dev)
@@ -169,13 +220,20 @@ def main():
         os.remove(stop)
     print(f"{diffusion.n_params(model):,} parameters, {len(ds):,} laps, device {dev}", flush=True)
 
-    loader = torch.utils.data.DataLoader(ds, batch_size=min(a.batch, len(ds)), shuffle=True, drop_last=True)
+    bs = min(a.batch, len(ds))
+    if dev.type == "cuda":
+        dbatches = DeviceBatches(ds, dev, a.seed + step)
+        loader_fn = lambda: dbatches.epoch(bs)  # noqa: E731
+    else:
+        loader = torch.utils.data.DataLoader(ds, batch_size=bs, shuffle=True, drop_last=True)
+        loader_fn = lambda: iter(loader)  # noqa: E731
     g = torch.Generator().manual_seed(a.seed)
     amp = torch.autocast(dev.type, dtype=torch.bfloat16 if dev.type == "cpu" else torch.float16, enabled=a.amp)
     scaler = torch.amp.GradScaler(enabled=a.amp and dev.type == "cuda")
+    ema_params, model_params = list(ema.parameters()), list(model.parameters())
     t0, run = time.time(), []
     while step < a.steps:
-        for batch in loader:
+        for batch in loader_fn():
             batch = data.drop_conditions(batch, a.p_drop, g, fields=cfg.guided)
             cond = standardise_ref({k: v.to(dev) for k, v in batch.items() if k != "x"}, mean, std)
             x0 = model.target((batch["x"].to(dev) - mean) / std, cond)
@@ -191,8 +249,7 @@ def main():
             scaler.update()
             with torch.no_grad():
                 d = min(a.ema, (1 + step) / (10 + step))
-                for pe, pm in zip(ema.parameters(), model.parameters()):
-                    pe.lerp_(pm, 1 - d)
+                torch._foreach_lerp_(ema_params, model_params, 1 - d)   # one call instead of one per tensor
             run.append(loss.item())
             step += 1
             stopping = os.path.exists(stop)
