@@ -1,0 +1,187 @@
+Ghost laps on the phase C validation moves (2023, 2025) vs. baselines
+checkpoint checkpoints/anchor_c/best.pt (step 28000), 16 samples per case, 50 DDIM steps; reduction rules ['chosen']; 205 cases; 2.0 min
+Intervals: 95% bootstrap over cases (10,000 resamples); cases of one driver are correlated, so the
+intervals are somewhat optimistic.
+anchor model: 6 of 211 cases have no teammate lap (no reference) and are not generated; car_only has none there either
+
+PHASE C. Network gap known for 205 of 205 cases (others: gap 0, the teammate's time). Network gap mean +0.109%; netscale speed factor median 0.9989.
+
+MAIN (phase C): netscale minus car_only
+            cases              lap time error (s)         braking point error (m)         apex speed error (km/h)
+group                                                                                                            
+ALO            41  -0.12 [-0.18, -0.07], wins 78%  -6.86 [-14.18, 0.08], wins 71%   -0.44 [-1.01, 0.13], wins 61%
+GAS            40   -0.01 [-0.03, 0.01], wins 60%  -3.91 [-12.11, 4.72], wins 52%   -0.14 [-0.65, 0.41], wins 57%
+HUL            39    0.01 [-0.00, 0.03], wins 41%   -2.74 [-6.90, 2.76], wins 77%  -0.44 [-0.80, -0.08], wins 64%
+RIC            13   -0.00 [-0.05, 0.05], wins 54%   4.12 [-4.77, 17.14], wins 62%    0.26 [-0.25, 0.82], wins 54%
+COL            33    0.01 [-0.08, 0.09], wins 52%  -5.79 [-9.11, -2.70], wins 67%   -0.22 [-0.53, 0.07], wins 58%
+TSU            39  -0.43 [-0.49, -0.36], wins 95%  -3.58 [-10.71, 3.99], wins 77%  -0.90 [-1.40, -0.45], wins 69%
+Qualifying     98  -0.13 [-0.17, -0.09], wins 71%   -3.55 [-7.60, 0.68], wins 72%  -0.32 [-0.57, -0.06], wins 61%
+Race          107  -0.08 [-0.13, -0.04], wins 59%  -4.43 [-8.51, -0.34], wins 64%  -0.45 [-0.77, -0.14], wins 62%
+all           205  -0.11 [-0.14, -0.07], wins 65%  -4.01 [-6.85, -1.10], wins 68%  -0.39 [-0.60, -0.19], wins 61%
+
+pace only: net_mate minus car_only (teammate's lap re-timed by the network)
+            cases              lap time error (s)       braking point error (m)         apex speed error (km/h)
+group                                                                                                          
+ALO            41  -0.12 [-0.18, -0.07], wins 78%    0.00 [0.00, 0.00], wins 0%  -0.08 [-0.13, -0.03], wins 71%
+GAS            40   -0.01 [-0.03, 0.01], wins 60%    0.00 [0.00, 0.00], wins 0%  -0.02 [-0.03, -0.00], wins 65%
+HUL            39    0.01 [-0.00, 0.03], wins 41%    0.00 [0.00, 0.00], wins 0%    0.00 [-0.01, 0.02], wins 31%
+RIC            13   -0.00 [-0.05, 0.05], wins 54%    0.00 [0.00, 0.00], wins 0%  -0.04 [-0.07, -0.01], wins 54%
+COL            33    0.01 [-0.08, 0.09], wins 52%  -0.00 [-0.00, 0.00], wins 3%   -0.02 [-0.10, 0.06], wins 55%
+TSU            39  -0.43 [-0.49, -0.36], wins 95%  -0.00 [-0.00, 0.00], wins 3%  -0.43 [-0.53, -0.32], wins 90%
+Qualifying     98  -0.13 [-0.17, -0.09], wins 71%  -0.00 [-0.00, 0.00], wins 1%  -0.12 [-0.17, -0.08], wins 70%
+Race          107  -0.08 [-0.13, -0.04], wins 59%   0.00 [-0.00, 0.00], wins 1%  -0.09 [-0.14, -0.04], wins 54%
+all           205  -0.11 [-0.14, -0.07], wins 65%   0.00 [-0.00, 0.00], wins 1%  -0.11 [-0.14, -0.07], wins 62%
+
+shape only: netscale minus net_mate (same lap time, model shape vs teammate shape)
+            cases             lap time error (s)         braking point error (m)         apex speed error (km/h)
+group                                                                                                           
+ALO            41   0.00 [-0.00, 0.00], wins 20%  -6.86 [-14.18, 0.08], wins 71%   -0.36 [-0.90, 0.18], wins 59%
+GAS            40  -0.00 [-0.00, 0.00], wins 25%  -3.91 [-12.11, 4.72], wins 52%   -0.12 [-0.63, 0.43], wins 57%
+HUL            39  -0.00 [-0.00, 0.00], wins 31%   -2.74 [-6.90, 2.76], wins 77%  -0.44 [-0.81, -0.08], wins 64%
+RIC            13   0.00 [-0.00, 0.00], wins 15%   4.12 [-4.77, 17.14], wins 62%    0.30 [-0.21, 0.86], wins 54%
+COL            33  -0.00 [-0.00, 0.00], wins 21%  -5.79 [-9.11, -2.70], wins 67%   -0.20 [-0.56, 0.14], wins 52%
+TSU            39  -0.00 [-0.00, 0.00], wins 21%  -3.58 [-10.71, 3.99], wins 77%  -0.48 [-0.92, -0.08], wins 64%
+Qualifying     98  -0.00 [-0.00, 0.00], wins 22%   -3.55 [-7.60, 0.68], wins 72%   -0.19 [-0.44, 0.05], wins 56%
+Race          107   0.00 [-0.00, 0.00], wins 23%  -4.43 [-8.51, -0.34], wins 64%  -0.36 [-0.67, -0.07], wins 62%
+all           205  -0.00 [-0.00, 0.00], wins 23%  -4.01 [-6.85, -1.10], wins 68%  -0.28 [-0.48, -0.09], wins 59%
+
+netscale minus model_w1 (the model's own lap time)
+            cases              lap time error (s)          braking point error (m)         apex speed error (km/h)
+group                                                                                                             
+ALO            41  -0.23 [-0.44, -0.02], wins 71%  -8.83 [-15.33, -3.34], wins 78%  -1.77 [-2.29, -1.26], wins 83%
+GAS            40  -0.58 [-0.87, -0.28], wins 75%   -4.37 [-8.51, -0.55], wins 68%  -1.90 [-2.73, -1.17], wins 80%
+HUL            39   -0.30 [-0.65, 0.05], wins 56%    -3.36 [-8.03, 2.46], wins 82%  -1.08 [-1.54, -0.62], wins 77%
+RIC            13   -0.24 [-0.76, 0.29], wins 69%   0.56 [-10.18, 15.18], wins 77%  -0.67 [-1.33, -0.06], wins 69%
+COL            33  -0.21 [-0.38, -0.04], wins 58%    -3.66 [-7.18, 0.17], wins 82%  -1.32 [-1.82, -0.87], wins 85%
+TSU            39   -0.13 [-0.33, 0.06], wins 62%   -3.57 [-5.86, -1.45], wins 72%  -1.08 [-1.40, -0.72], wins 87%
+Qualifying     98  -0.34 [-0.50, -0.16], wins 71%   -4.98 [-8.15, -1.82], wins 77%  -1.63 [-2.01, -1.29], wins 87%
+Race          107  -0.25 [-0.41, -0.09], wins 59%   -4.04 [-6.82, -1.28], wins 76%  -1.17 [-1.48, -0.88], wins 77%
+all           205  -0.29 [-0.40, -0.18], wins 65%   -4.49 [-6.59, -2.35], wins 76%  -1.39 [-1.63, -1.17], wins 81%
+
+netscale minus car_only_mean (control for averaging)
+            cases              lap time error (s)          braking point error (m)         apex speed error (km/h)
+group                                                                                                             
+ALO            41  -0.33 [-0.49, -0.18], wins 66%   -4.59 [-14.52, 3.41], wins 61%   -0.11 [-0.73, 0.47], wins 41%
+GAS            40   -0.09 [-0.24, 0.07], wins 65%    1.91 [-6.00, 10.28], wins 45%    0.32 [-0.37, 0.93], wins 38%
+HUL            39  -0.10 [-0.18, -0.02], wins 59%    -1.13 [-6.30, 5.16], wins 69%   -0.16 [-0.53, 0.19], wins 51%
+RIC            13   -0.04 [-0.20, 0.13], wins 69%    6.49 [-1.57, 19.36], wins 54%    0.39 [-0.30, 1.02], wins 23%
+COL            33     0.15 [0.04, 0.26], wins 30%  -6.17 [-12.23, -1.07], wins 67%    0.30 [-0.06, 0.64], wins 30%
+TSU            39  -0.25 [-0.37, -0.13], wins 64%     1.52 [-4.69, 8.25], wins 62%  -0.86 [-1.47, -0.27], wins 62%
+Qualifying     98  -0.20 [-0.30, -0.11], wins 62%    -0.91 [-5.31, 3.44], wins 64%   -0.30 [-0.68, 0.07], wins 46%
+Race          107   -0.06 [-0.14, 0.01], wins 55%    -1.18 [-5.87, 3.14], wins 56%    0.12 [-0.19, 0.40], wins 41%
+all           205  -0.13 [-0.19, -0.07], wins 59%    -1.05 [-4.19, 2.05], wins 60%   -0.08 [-0.34, 0.15], wins 43%
+
+MAIN RESULT: model_w1 minus car_only (the teammate's lap in the same car and session), same cases.
+Negative = the model is closer to the driver's real lap; 'wins' = share of cases where it is.
+            cases              lap time error (s)        braking point error (m)       apex speed error (km/h)
+group                                                                                                         
+ALO            41    0.11 [-0.14, 0.34], wins 39%   1.97 [-5.30, 9.10], wins 49%   1.33 [0.80, 1.87], wins 24%
+GAS            40     0.57 [0.27, 0.86], wins 20%   0.46 [-7.68, 8.85], wins 52%   1.76 [1.01, 2.55], wins 28%
+HUL            39    0.31 [-0.04, 0.66], wins 44%   0.61 [-2.97, 4.27], wins 44%   0.65 [0.03, 1.23], wins 33%
+RIC            13    0.24 [-0.32, 0.77], wins 31%  3.56 [-1.79, 10.01], wins 23%   0.93 [0.07, 1.90], wins 31%
+COL            33     0.22 [0.09, 0.35], wins 33%  -2.13 [-6.31, 1.66], wins 52%   1.10 [0.53, 1.69], wins 27%
+TSU            39  -0.30 [-0.51, -0.08], wins 64%  -0.01 [-7.57, 7.77], wins 51%  0.17 [-0.43, 0.74], wins 41%
+Qualifying     98     0.21 [0.03, 0.38], wins 35%   1.43 [-2.09, 5.18], wins 46%   1.31 [0.91, 1.74], wins 28%
+Race          107    0.16 [-0.00, 0.34], wins 44%  -0.38 [-4.56, 3.83], wins 50%   0.72 [0.35, 1.08], wins 34%
+all           205     0.19 [0.06, 0.31], wins 40%   0.48 [-2.31, 3.25], wins 48%   1.00 [0.72, 1.28], wins 31%
+
+Signed lap-time error, generated (or baseline) minus real: mean (bias) and std (spread), seconds
+                             mean   std  count
+method           session                      
+car_only         Qualifying  0.02  1.00     98
+                 Race        0.03  1.09    107
+car_only_mean    Qualifying  0.46  1.02     98
+                 Race       -0.10  1.00    107
+car_only_nearest Qualifying  0.24  0.92     98
+                 Race       -0.01  1.35    107
+model_w1         Qualifying -0.84  0.89     98
+                 Race       -0.04  1.18    107
+net_mate         Qualifying  0.07  0.90     98
+                 Race        0.16  0.98    107
+netscale         Qualifying  0.07  0.90     98
+                 Race        0.16  0.98    107
+
+Control for averaging: model_w1 minus car_only_mean (the pointwise mean of up to 16 of the
+teammate's real laps nearest in lap time to the car_only lap). An averaged lap has smoother braking
+and apex traces; a corner-level gain over car_only that car_only_mean also has is an averaging
+effect, not driver style.
+            cases             lap time error (s)        braking point error (m)       apex speed error (km/h)
+group                                                                                                        
+ALO            41  -0.10 [-0.39, 0.17], wins 39%  4.24 [-6.31, 12.89], wins 37%   1.66 [1.07, 2.23], wins 22%
+GAS            40    0.49 [0.18, 0.79], wins 30%  6.28 [-1.47, 14.40], wins 35%   2.22 [1.39, 3.04], wins 15%
+HUL            39   0.20 [-0.16, 0.55], wins 44%   2.23 [-1.84, 6.58], wins 38%   0.93 [0.23, 1.63], wins 38%
+RIC            13   0.19 [-0.40, 0.77], wins 38%   5.94 [1.98, 11.56], wins 15%   1.07 [0.00, 2.16], wins 15%
+COL            33    0.36 [0.19, 0.52], wins 24%  -2.51 [-8.29, 2.63], wins 45%   1.62 [0.98, 2.31], wins 21%
+TSU            39  -0.12 [-0.37, 0.13], wins 56%  5.10 [-1.51, 11.87], wins 33%  0.22 [-0.53, 0.94], wins 41%
+Qualifying     98   0.14 [-0.07, 0.34], wins 39%    4.07 [0.31, 8.05], wins 39%   1.34 [0.86, 1.82], wins 28%
+Race          107    0.18 [0.02, 0.35], wins 39%   2.86 [-1.90, 7.26], wins 34%   1.28 [0.87, 1.70], wins 26%
+all           205    0.16 [0.03, 0.29], wins 39%    3.44 [0.32, 6.44], wins 36%   1.31 [0.99, 1.62], wins 27%
+
+Also: model_w1 minus car_only_nearest (the teammate's lap nearest in lap number to the target lap,
+a stronger baseline that uses the target lap's place in the session)
+            cases             lap time error (s)        braking point error (m)        apex speed error (km/h)
+group                                                                                                         
+ALO            41  -0.15 [-0.41, 0.10], wins 56%  2.82 [-4.63, 10.23], wins 37%    1.04 [0.29, 1.84], wins 29%
+GAS            40    0.62 [0.30, 0.93], wins 25%   1.12 [-6.03, 8.00], wins 52%    1.82 [1.12, 2.58], wins 20%
+HUL            39   0.10 [-0.34, 0.51], wins 46%  -2.58 [-6.69, 1.14], wins 51%   0.14 [-0.66, 0.86], wins 44%
+RIC            13  -0.03 [-0.82, 0.71], wins 46%   1.91 [-2.67, 8.04], wins 46%  -0.01 [-1.48, 1.39], wins 31%
+COL            33   0.15 [-0.07, 0.34], wins 30%  -2.68 [-7.05, 1.33], wins 58%    1.17 [0.39, 1.99], wins 33%
+TSU            39  -0.16 [-0.42, 0.10], wins 54%  -0.48 [-8.44, 8.19], wins 54%   0.47 [-0.34, 1.23], wins 41%
+Qualifying     98    0.29 [0.10, 0.48], wins 33%   1.55 [-2.35, 5.69], wins 44%    1.35 [0.87, 1.83], wins 27%
+Race          107  -0.07 [-0.28, 0.13], wins 52%  -1.63 [-5.56, 2.20], wins 55%   0.43 [-0.06, 0.90], wins 39%
+all           205   0.10 [-0.04, 0.24], wins 43%  -0.11 [-2.91, 2.71], wins 50%    0.87 [0.52, 1.21], wins 33%
+
+Style: within-car judge, mean P(driver) between the driver and the teammate (calibrated per test pair).
+Read the model against the two real-lap columns.
+           real lap of the driver teammate's real lap           model_w1           netscale           net_mate
+group                                                                                                         
+ALO             0.74 [0.63, 0.83]   0.57 [0.45, 0.68]  0.76 [0.71, 0.82]  0.81 [0.72, 0.90]  0.60 [0.48, 0.71]
+GAS             1.00 [1.00, 1.00]   0.44 [0.31, 0.57]  0.99 [0.99, 1.00]  1.00 [1.00, 1.00]  0.44 [0.31, 0.57]
+HUL             0.90 [0.82, 0.96]   0.64 [0.52, 0.75]  0.94 [0.90, 0.97]  0.95 [0.90, 0.99]  0.64 [0.52, 0.75]
+RIC             0.64 [0.47, 0.80]   0.56 [0.34, 0.78]  0.67 [0.56, 0.76]  0.70 [0.55, 0.84]  0.56 [0.34, 0.78]
+COL             0.84 [0.73, 0.93]   0.49 [0.35, 0.62]  0.73 [0.67, 0.79]  0.68 [0.55, 0.80]  0.49 [0.36, 0.63]
+TSU             0.79 [0.71, 0.86]   0.51 [0.39, 0.63]  0.70 [0.63, 0.76]  0.76 [0.67, 0.85]  0.53 [0.41, 0.65]
+Qualifying      0.82 [0.77, 0.87]   0.60 [0.53, 0.67]  0.79 [0.75, 0.83]  0.82 [0.76, 0.87]  0.62 [0.54, 0.69]
+Race            0.85 [0.80, 0.90]   0.47 [0.39, 0.55]  0.84 [0.81, 0.87]  0.86 [0.81, 0.91]  0.47 [0.39, 0.55]
+all             0.84 [0.80, 0.87]   0.53 [0.48, 0.59]  0.82 [0.79, 0.84]  0.84 [0.80, 0.88]  0.54 [0.49, 0.60]
+
+All sessions, headline (mean [95% CI] over 205 cases)
+                 lap time error (s) braking point error (m) apex speed error (km/h)
+method                                                                             
+car_only          0.72 [0.62, 0.83]    21.77 [19.48, 24.29]       4.21 [3.96, 4.47]
+car_only_nearest  0.80 [0.69, 0.92]    22.36 [20.07, 24.92]       4.34 [4.07, 4.62]
+car_only_mean     0.74 [0.64, 0.85]    18.81 [16.28, 21.70]       3.90 [3.63, 4.20]
+net_mate          0.61 [0.52, 0.72]    21.77 [19.48, 24.29]       4.10 [3.87, 4.36]
+netscale          0.61 [0.52, 0.72]    17.76 [15.38, 20.40]       3.82 [3.61, 4.04]
+model_w1          0.90 [0.80, 1.01]    22.25 [19.68, 25.02]       5.21 [4.93, 5.49]
+
+Qualifying, headline (mean [95% CI] over 98 cases)
+                 lap time error (s) braking point error (m) apex speed error (km/h)
+method                                                                             
+car_only          0.73 [0.60, 0.87]    21.07 [17.89, 24.73]       4.14 [3.81, 4.52]
+car_only_nearest  0.64 [0.51, 0.78]    20.94 [17.52, 24.85]       4.11 [3.78, 4.48]
+car_only_mean     0.80 [0.65, 0.96]    18.42 [14.88, 22.44]       4.12 [3.70, 4.58]
+net_mate          0.60 [0.47, 0.74]    21.07 [17.89, 24.73]       4.02 [3.69, 4.39]
+netscale          0.60 [0.47, 0.74]    17.51 [14.04, 21.46]       3.82 [3.53, 4.15]
+model_w1          0.94 [0.79, 1.10]    22.49 [18.88, 26.60]       5.45 [5.03, 5.91]
+
+Race, headline (mean [95% CI] over 107 cases)
+                 lap time error (s) braking point error (m) apex speed error (km/h)
+method                                                                             
+car_only          0.71 [0.57, 0.88]    22.41 [19.18, 26.01]       4.26 [3.92, 4.64]
+car_only_nearest  0.95 [0.78, 1.14]    23.66 [20.49, 27.12]       4.55 [4.16, 4.98]
+car_only_mean     0.69 [0.56, 0.83]    19.17 [15.63, 23.44]       3.70 [3.36, 4.05]
+net_mate          0.62 [0.49, 0.78]    22.41 [19.18, 26.01]       4.18 [3.85, 4.53]
+netscale          0.62 [0.49, 0.78]    17.99 [14.87, 21.61]       3.81 [3.53, 4.11]
+model_w1          0.87 [0.72, 1.03]    22.03 [18.62, 25.80]       4.98 [4.63, 5.35]
+
+All sessions, secondary metrics (mean over cases)
+                  lap_time_pct  braking_point_med_m  apex_speed_med_kmh  rmse_speed  rmse_throttle  rmse_brake  rmse_lateral  realism
+method                                                                                                                               
+car_only                  0.83                12.23                3.50        7.54          12.53       17.61          0.34     0.99
+car_only_nearest          0.92                12.27                3.63        7.58          12.62       17.36          0.36     0.99
+car_only_mean             0.86                 9.44                3.28        6.34          10.19       14.10          0.26     1.00
+net_mate                  0.70                12.23                3.39        7.51          12.53       17.61          0.34     0.99
+netscale                  0.70                 9.90                3.32        6.95          11.08       14.05          0.26     0.99
+model_w1                  1.04                13.72                4.45        8.72          13.46       16.84          0.36     0.99
+

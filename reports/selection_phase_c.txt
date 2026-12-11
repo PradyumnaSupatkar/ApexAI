@@ -33,3 +33,12 @@ showed the actual 2026 season-mean qualifying gaps of several of these pairs. No
 chosen with them; the network settings were fixed before that run.
 valc is development: if valc shows a bug, it may be fixed and valc re-run (reported); no method
 choice is made from test2026.
+
+Outcome on valc (reports/model_eval_valc_c.txt, checkpoint anchor_c/best.pt step 28000), recorded
+before the test2026 run; nothing changed after it:
+  netscale minus car_only: lap time -0.11 s [-0.14, -0.07], braking point -4.0 m [-6.9, -1.1],
+  apex speed -0.39 km/h [-0.60, -0.19] -> beats on all three. Pace part (net_mate minus car_only)
+  -0.11 s [-0.14, -0.07], driven by TSU (-0.43 s) and ALO (-0.12 s). Against car_only_mean the
+  corner gains are not distinguishable from averaging (-1.05 m [-4.19, 2.05]; -0.08 km/h
+  [-0.34, 0.15]); the lap-time gain remains (-0.13 s [-0.19, -0.07]).
+test2026 next, once, settings as above.
