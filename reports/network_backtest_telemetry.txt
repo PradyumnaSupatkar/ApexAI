@@ -1,0 +1,10 @@
+nu4_tau0.05_s00.1_exp4_exp0_fit0_wetdrop_fuelkeep_outkeep
+quali backtest [2025, 2026]
+units 8, seasons 2025-2026, sessions 148
+MAE of the season-mean gap per unit (percent): network 0.294, zero 0.302, chain 0.484, no_penalty 0.292
+per-session MAE (percent): network 0.447, zero 0.474, chain 0.595, no_penalty 0.451
+network minus zero: -0.009 [-0.198, +0.156], network closer in 38% of units -> matches zero
+network minus chain: -0.190 [-0.460, +0.026], network closer in 62% of units -> matches chain
+network minus no_penalty: +0.002 [-0.018, +0.024], network closer in 50% of units -> matches no_penalty
+coverage of the 80% prediction intervals: 50%
+
