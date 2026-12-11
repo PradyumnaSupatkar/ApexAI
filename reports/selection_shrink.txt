@@ -33,3 +33,45 @@ Planned held-out use (each run reported, whatever the result):
   - 2025 test, rescored from runs/samples_test_v2.npz: reported as post-hoc (run 4), since run 3's
     results were seen before this rule was designed.
 Report: reports/model_eval_val_anchor_shrink.txt.
+
+----------------------------------------------------------------------------------------------
+Addendum, written before any held-out run with the shrink rule (2026-12-11)
+
+Runs
+  run 4  2025 test (the four 2025 transfers), rescored from runs/samples_test_v2.npz (the samples of
+         run 3). Labelled after-the-fact: run 3's results were seen before the rule was designed.
+  run 5  quarantine: HAM x Ferrari 2026, SAI x Williams 2026, OCO x Haas 2026, HUL x Audi 2026.
+         Sampled once: checkpoint checkpoints/anchor_res/best.pt (step 30000), guidance 1 and 0,
+         16 samples per case, 50 DDIM steps, sampler seed 0. Cases as on test: the driver's
+         representative lap per circuit and session; reference and car_only = the teammate's
+         representative lap; teammates drawn from non-quarantine laps. After this run the
+         quarantine set is spent.
+Settings (fixed, from validation): rule shrink, alpha Qualifying 0.7, Race 0.2 (data/splits/shrink.json).
+
+Primary result: model_w1_shrink minus car_only, paired lap-time error (s), 95% bootstrap CI over
+cases (10,000 resamples) and win rate, for Qualifying, Race and all cases together.
+Also reported: per pair; raw v2 (model_w1_median_profile, alpha 1) minus car_only; shrink minus
+car_only_nearest; shrink minus car_only_mean; the driver-label ablation (model_w1_shrink minus
+model_w0_shrink); the signed lap-time bias (mean and std, generated minus real) of every method.
+Secondary: braking point and apex speed (with the car_only_mean averaging control), the judge
+(on quarantine with the 2025 per-pair calibration from the judge checkpoint).
+
+Wording rule (fixed in advance), applied to each CI:
+  "beats car_only"  only if the CI's upper bound is below 0;
+  "matches car_only" if the CI contains 0;
+  "loses to car_only" if the CI's lower bound is above 0.
+The same wording for the other comparisons.
+
+Nothing fitted used any 2026 lap of the four quarantine pairs (checked in the code, 2026-12-11):
+  - channel normalisation (train.channel_stats) and the residual scale (anchor.residual_std):
+    the train split only (train.py loads data.load_split("train"));
+  - vocabularies: the train split only (data.build_vocabs asserts it);
+  - anchor references during training: teammate laps from the same (train) index;
+  - physical bands (metrics.fit_bands): train laps only (baselines.py);
+  - the teammate judge: train/val/test laps, quarantine excluded (teammate_judge.py); its
+    calibration uses the 2025 test pairs only;
+  - the alphas: validation cases, with car_only and references taken from the val split only
+    (evaluate.build_cases), so quarantine laps were neither targets nor references.
+  Not fitted, for completeness: the judge's per-session mean lap (classifier.session_means) is
+  computed at evaluation time over the session's non-test laps and so includes quarantine laps in
+  2026 validation sessions; it affects only the judge, not lap times or the alphas.
