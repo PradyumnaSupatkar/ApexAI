@@ -1,0 +1,286 @@
+Ghost laps on validation sessions vs. baselines
+checkpoint checkpoints/anchor_meta/best.pt (step 30000), 16 samples per case, 50 DDIM steps; reduction rules ['mean_profile', 'nearest_median', 'median_profile', 'fastest']; 200 cases; 10.7 min
+Intervals: 95% bootstrap over cases (10,000 resamples); cases of one driver are correlated, so the
+intervals are somewhat optimistic.
+
+MAIN RESULT: model_w1_mean_profile minus car_only (the teammate's lap in the same car and session), same cases.
+Negative = the model is closer to the driver's real lap; 'wins' = share of cases where it is.
+            cases             lap time error (s)         braking point error (m)        apex speed error (km/h)
+group                                                                                                          
+Qualifying    102  -0.08 [-0.19, 0.03], wins 54%  -6.26 [-9.74, -3.08], wins 77%  -0.05 [-0.36, 0.29], wins 56%
+Race           98    0.13 [0.01, 0.25], wins 42%  -4.90 [-7.90, -1.94], wins 65%   0.10 [-0.28, 0.50], wins 57%
+all           200   0.02 [-0.06, 0.10], wins 48%  -5.59 [-7.91, -3.36], wins 72%   0.02 [-0.23, 0.28], wins 56%
+
+Signed lap-time error, generated (or baseline) minus real: mean (bias) and std (spread), seconds
+                                    mean   std  count
+method                  session                      
+car_only                Qualifying  0.05  0.72    102
+                        Race       -0.19  2.09     98
+car_only_mean           Qualifying  0.50  0.68    102
+                        Race       -0.27  2.11     98
+car_only_nearest        Qualifying  0.25  0.64    102
+                        Race       -0.05  1.78     98
+model_w0_fastest        Qualifying -0.92  0.74    102
+                        Race       -1.40  2.22     98
+model_w0_mean_profile   Qualifying  0.04  0.68    102
+                        Race       -0.33  2.08     98
+model_w0_median_profile Qualifying  0.07  0.64    102
+                        Race       -0.30  2.10     98
+model_w0_nearest_median Qualifying  0.14  0.63    102
+                        Race       -0.24  2.07     98
+model_w1_fastest        Qualifying -0.80  0.69    102
+                        Race       -1.36  2.23     98
+model_w1_mean_profile   Qualifying  0.11  0.65    102
+                        Race       -0.34  2.06     98
+model_w1_median_profile Qualifying  0.14  0.61    102
+                        Race       -0.31  2.07     98
+model_w1_nearest_median Qualifying  0.20  0.61    102
+                        Race       -0.24  2.04     98
+model_w2_fastest        Qualifying -0.70  0.80    102
+                        Race       -1.34  2.29     98
+model_w2_mean_profile   Qualifying  0.18  0.74    102
+                        Race       -0.33  2.13     98
+model_w2_median_profile Qualifying  0.20  0.70    102
+                        Race       -0.30  2.14     98
+model_w2_nearest_median Qualifying  0.25  0.70    102
+                        Race       -0.24  2.13     98
+model_w3_fastest        Qualifying -0.61  0.96    102
+                        Race       -1.31  2.37     98
+model_w3_mean_profile   Qualifying  0.24  0.92    102
+                        Race       -0.32  2.24     98
+model_w3_median_profile Qualifying  0.26  0.88    102
+                        Race       -0.29  2.25     98
+model_w3_nearest_median Qualifying  0.34  0.88    102
+                        Race       -0.21  2.23     98
+
+Control for averaging: model_w1_mean_profile minus car_only_mean (the pointwise mean of up to 16 of the
+teammate's real laps nearest in lap time to the car_only lap). An averaged lap has smoother braking
+and apex traces; a corner-level gain over car_only that car_only_mean also has is an averaging
+effect, not driver style.
+            cases              lap time error (s)         braking point error (m)        apex speed error (km/h)
+group                                                                                                           
+Qualifying    102  -0.26 [-0.37, -0.15], wins 70%  -4.45 [-8.73, -0.26], wins 57%  -0.12 [-0.46, 0.23], wins 58%
+Race           98    0.12 [-0.01, 0.24], wins 41%   -3.28 [-7.33, 0.30], wins 50%    0.37 [0.07, 0.68], wins 44%
+all           200   -0.08 [-0.16, 0.01], wins 56%  -3.88 [-6.88, -1.07], wins 54%   0.12 [-0.11, 0.35], wins 51%
+
+Driver ablation: model_w1_mean_profile minus model_w0_mean_profile (the same model and rule with the driver label
+dropped, guidance 0). Negative = the driver label brings the lap closer to the driver's real lap.
+            cases             lap time error (s)        braking point error (m)        apex speed error (km/h)
+group                                                                                                         
+Qualifying    102  -0.01 [-0.06, 0.05], wins 59%  -1.89 [-4.91, 0.52], wins 59%  -0.10 [-0.25, 0.03], wins 57%
+Race           98  -0.05 [-0.12, 0.02], wins 54%   0.26 [-1.51, 2.31], wins 44%  -0.07 [-0.21, 0.07], wins 59%
+all           200  -0.03 [-0.07, 0.01], wins 56%  -0.83 [-2.61, 0.78], wins 52%  -0.09 [-0.19, 0.01], wins 58%
+
+Also: model_w1_mean_profile minus car_only_nearest (the teammate's lap nearest in lap number to the target lap,
+a stronger baseline that uses the target lap's place in the session)
+            cases             lap time error (s)          braking point error (m)        apex speed error (km/h)
+group                                                                                                           
+Qualifying    102  -0.06 [-0.17, 0.05], wins 53%  -6.58 [-10.60, -2.91], wins 75%  -0.16 [-0.47, 0.17], wins 59%
+Race           98   0.05 [-0.10, 0.20], wins 49%  -6.58 [-10.29, -3.23], wins 72%  -0.25 [-0.62, 0.11], wins 52%
+all           200  -0.01 [-0.10, 0.09], wins 51%   -6.58 [-9.32, -3.99], wins 74%  -0.20 [-0.45, 0.04], wins 56%
+
+Style: within-car judge, mean P(driver) between the driver and the teammate (uncalibrated).
+Read the model against the two real-lap columns.
+           real lap of the driver teammate's real lap model_w0_mean_profile model_w0_nearest_median model_w0_median_profile   model_w0_fastest model_w1_mean_profile model_w1_nearest_median model_w1_median_profile   model_w1_fastest model_w2_mean_profile model_w2_nearest_median model_w2_median_profile   model_w2_fastest model_w3_mean_profile model_w3_nearest_median model_w3_median_profile   model_w3_fastest
+group                                                                                                                                                                                                                                                                                                                                                                                                                    
+Qualifying      0.74 [0.67, 0.81]   0.26 [0.19, 0.33]     0.61 [0.57, 0.65]       0.61 [0.57, 0.65]       0.61 [0.57, 0.65]  0.61 [0.57, 0.65]     0.66 [0.63, 0.70]       0.66 [0.63, 0.70]       0.66 [0.63, 0.70]  0.66 [0.63, 0.70]     0.70 [0.66, 0.74]       0.70 [0.66, 0.74]       0.70 [0.66, 0.74]  0.70 [0.66, 0.74]     0.72 [0.68, 0.76]       0.72 [0.68, 0.76]       0.72 [0.68, 0.76]  0.72 [0.68, 0.76]
+Race            0.73 [0.66, 0.80]   0.29 [0.22, 0.36]     0.67 [0.63, 0.70]       0.67 [0.63, 0.70]       0.67 [0.63, 0.70]  0.67 [0.63, 0.70]     0.71 [0.67, 0.74]       0.71 [0.67, 0.74]       0.71 [0.67, 0.74]  0.71 [0.67, 0.74]     0.74 [0.70, 0.78]       0.74 [0.70, 0.78]       0.74 [0.70, 0.78]  0.74 [0.70, 0.78]     0.76 [0.72, 0.80]       0.76 [0.72, 0.80]       0.76 [0.72, 0.80]  0.76 [0.72, 0.80]
+all             0.74 [0.68, 0.78]   0.27 [0.22, 0.33]     0.64 [0.61, 0.66]       0.64 [0.61, 0.66]       0.64 [0.61, 0.66]  0.64 [0.61, 0.66]     0.69 [0.66, 0.71]       0.69 [0.66, 0.71]       0.69 [0.66, 0.71]  0.69 [0.66, 0.71]     0.72 [0.69, 0.75]       0.72 [0.69, 0.75]       0.72 [0.69, 0.75]  0.72 [0.69, 0.75]     0.74 [0.71, 0.77]       0.74 [0.71, 0.77]       0.74 [0.71, 0.77]  0.74 [0.71, 0.77]
+
+All sessions, headline (mean [95% CI] over 200 cases)
+                        lap time error (s) braking point error (m) apex speed error (km/h)
+method                                                                                    
+car_only                 0.62 [0.47, 0.85]    24.23 [21.11, 27.69]       4.05 [3.66, 4.55]
+car_only_nearest         0.65 [0.52, 0.84]    25.22 [22.08, 28.69]       4.28 [3.86, 4.83]
+car_only_mean            0.71 [0.57, 0.95]    22.51 [18.98, 26.40]       3.95 [3.55, 4.50]
+model_w0_mean_profile    0.67 [0.52, 0.89]    19.47 [16.64, 22.65]       4.16 [3.74, 4.69]
+model_w0_nearest_median  0.66 [0.52, 0.89]    25.74 [22.42, 29.36]       5.18 [4.75, 5.72]
+model_w0_median_profile  0.65 [0.50, 0.88]    19.25 [16.46, 22.47]       4.08 [3.67, 4.62]
+model_w0_fastest         1.18 [1.00, 1.45]    26.73 [23.25, 30.82]       5.96 [5.41, 6.60]
+model_w1_mean_profile    0.64 [0.49, 0.87]    18.64 [15.97, 21.62]       4.07 [3.66, 4.60]
+model_w1_nearest_median  0.63 [0.49, 0.86]    26.59 [23.27, 30.29]       4.95 [4.55, 5.47]
+model_w1_median_profile  0.62 [0.47, 0.85]    19.02 [16.30, 22.11]       4.02 [3.61, 4.54]
+model_w1_fastest         1.12 [0.94, 1.38]    23.79 [20.76, 27.12]       5.69 [5.17, 6.34]
+model_w2_mean_profile    0.72 [0.57, 0.95]    21.03 [17.93, 24.51]       4.29 [3.86, 4.83]
+model_w2_nearest_median  0.71 [0.56, 0.94]    24.97 [21.62, 28.76]       5.27 [4.82, 5.82]
+model_w2_median_profile  0.70 [0.55, 0.93]    20.69 [17.63, 24.09]       4.19 [3.77, 4.72]
+model_w2_fastest         1.14 [0.96, 1.41]    25.51 [22.39, 28.88]       5.78 [5.23, 6.42]
+model_w3_mean_profile    0.86 [0.70, 1.10]    22.62 [19.45, 26.13]       4.67 [4.21, 5.22]
+model_w3_nearest_median  0.85 [0.69, 1.09]    28.56 [24.67, 32.74]       5.44 [4.98, 5.99]
+model_w3_median_profile  0.84 [0.68, 1.08]    22.45 [19.25, 25.94]       4.54 [4.10, 5.08]
+model_w3_fastest         1.18 [0.99, 1.44]    26.98 [23.64, 30.55]       6.07 [5.54, 6.72]
+
+Qualifying, headline (mean [95% CI] over 102 cases)
+                        lap time error (s) braking point error (m) apex speed error (km/h)
+method                                                                                    
+car_only                 0.54 [0.45, 0.64]    22.36 [18.58, 26.43]       3.58 [3.34, 3.84]
+car_only_nearest         0.52 [0.44, 0.61]    22.68 [18.93, 26.84]       3.69 [3.47, 3.92]
+car_only_mean            0.72 [0.64, 0.81]    20.55 [16.62, 24.74]       3.66 [3.42, 3.89]
+model_w0_mean_profile    0.47 [0.38, 0.57]    17.99 [14.37, 22.06]       3.63 [3.32, 3.99]
+model_w0_nearest_median  0.47 [0.39, 0.56]    25.06 [20.70, 29.75]       4.81 [4.47, 5.21]
+model_w0_median_profile  0.45 [0.37, 0.55]    16.96 [13.64, 20.71]       3.49 [3.21, 3.80]
+model_w0_fastest         0.95 [0.82, 1.09]    22.95 [19.16, 27.11]       5.58 [4.98, 6.33]
+model_w1_mean_profile    0.46 [0.38, 0.56]    16.10 [13.01, 19.56]       3.53 [3.24, 3.87]
+model_w1_nearest_median  0.46 [0.38, 0.55]    24.89 [20.47, 29.67]       4.47 [4.18, 4.76]
+model_w1_median_profile  0.45 [0.37, 0.53]    16.92 [13.57, 20.74]       3.46 [3.19, 3.76]
+model_w1_fastest         0.87 [0.76, 0.99]    21.07 [17.47, 25.20]       5.18 [4.72, 5.80]
+model_w2_mean_profile    0.56 [0.46, 0.66]    18.03 [14.52, 21.83]       3.70 [3.39, 4.04]
+model_w2_nearest_median  0.54 [0.44, 0.64]    22.93 [19.02, 27.19]       4.73 [4.36, 5.15]
+model_w2_median_profile  0.53 [0.44, 0.63]    17.48 [14.19, 21.15]       3.59 [3.30, 3.89]
+model_w2_fastest         0.87 [0.75, 0.98]    23.10 [19.24, 27.34]       5.22 [4.76, 5.80]
+model_w3_mean_profile    0.70 [0.58, 0.83]    20.33 [16.62, 24.37]       4.01 [3.66, 4.39]
+model_w3_nearest_median  0.68 [0.56, 0.81]    27.89 [23.09, 33.16]       4.88 [4.50, 5.27]
+model_w3_median_profile  0.67 [0.55, 0.79]    20.26 [16.55, 24.25]       3.87 [3.56, 4.21]
+model_w3_fastest         0.90 [0.77, 1.04]    24.50 [20.60, 28.69]       5.32 [4.91, 5.75]
+
+Race, headline (mean [95% CI] over 98 cases)
+                        lap time error (s) braking point error (m) apex speed error (km/h)
+method                                                                                    
+car_only                 0.69 [0.42, 1.18]    26.17 [21.45, 31.75]       4.53 [3.80, 5.50]
+car_only_nearest         0.78 [0.55, 1.16]    27.86 [22.92, 33.39]       4.88 [4.08, 5.96]
+car_only_mean            0.71 [0.43, 1.19]    24.55 [18.80, 31.03]       4.26 [3.49, 5.34]
+model_w0_mean_profile    0.87 [0.60, 1.33]    21.01 [16.87, 26.00]       4.70 [3.95, 5.73]
+model_w0_nearest_median  0.86 [0.59, 1.32]    26.45 [21.71, 32.02]       5.56 [4.82, 6.58]
+model_w0_median_profile  0.86 [0.58, 1.32]    21.64 [17.21, 26.87]       4.70 [3.95, 5.73]
+model_w0_fastest         1.42 [1.09, 1.95]    30.65 [24.77, 37.57]       6.35 [5.47, 7.43]
+model_w1_mean_profile    0.82 [0.55, 1.28]    21.27 [17.11, 26.17]       4.63 [3.87, 5.64]
+model_w1_nearest_median  0.81 [0.55, 1.26]    28.35 [23.27, 33.93]       5.46 [4.72, 6.48]
+model_w1_median_profile  0.80 [0.53, 1.26]    21.21 [17.06, 26.09]       4.60 [3.84, 5.60]
+model_w1_fastest         1.37 [1.05, 1.90]    26.62 [21.79, 32.21]       6.23 [5.32, 7.37]
+model_w2_mean_profile    0.89 [0.61, 1.36]    24.15 [19.24, 29.74]       4.91 [4.12, 5.93]
+model_w2_nearest_median  0.89 [0.62, 1.35]    27.08 [21.64, 33.40]       5.83 [5.03, 6.86]
+model_w2_median_profile  0.87 [0.59, 1.34]    24.03 [19.17, 29.61]       4.82 [4.04, 5.83]
+model_w2_fastest         1.42 [1.09, 1.96]    28.02 [23.10, 33.47]       6.35 [5.39, 7.51]
+model_w3_mean_profile    1.04 [0.74, 1.51]    25.00 [20.00, 30.68]       5.35 [4.52, 6.40]
+model_w3_nearest_median  1.04 [0.74, 1.51]    29.25 [23.40, 36.14]       6.03 [5.20, 7.09]
+model_w3_median_profile  1.02 [0.72, 1.50]    24.74 [19.71, 30.46]       5.24 [4.43, 6.27]
+model_w3_fastest         1.47 [1.12, 2.00]    29.56 [24.11, 35.39]       6.86 [5.88, 8.03]
+
+All sessions, secondary metrics (mean over cases)
+                         lap_time_pct  braking_point_med_m  apex_speed_med_kmh  rmse_speed  rmse_throttle  rmse_brake  rmse_lateral  realism
+method                                                                                                                                      
+car_only                         0.69                13.26                3.30        7.93          12.99       17.30          0.36     0.99
+car_only_nearest                 0.73                13.82                3.47        7.86          12.93       17.10          0.37     0.99
+car_only_mean                    0.81                10.92                3.20        6.66          10.72       13.93          0.27     0.99
+model_w0_mean_profile            0.74                10.53                3.43        6.82          10.71       13.31          0.27     1.00
+model_w0_nearest_median          0.74                14.23                4.48        8.76          13.93       17.65          0.37     0.99
+model_w0_median_profile          0.72                10.46                3.37        6.85          11.19       14.32          0.27     0.99
+model_w0_fastest                 1.35                14.33                4.94        9.34          14.25       17.78          0.37     0.99
+model_w1_mean_profile            0.71                10.28                3.33        6.77          10.62       13.21          0.27     1.00
+model_w1_nearest_median          0.71                14.45                4.04        8.61          13.66       17.37          0.37     0.99
+model_w1_median_profile          0.69                10.19                3.31        6.78          11.10       14.24          0.27     0.99
+model_w1_fastest                 1.28                13.81                4.68        9.07          13.92       17.61          0.37     0.99
+model_w2_mean_profile            0.81                11.01                3.56        7.08          10.91       13.51          0.28     1.00
+model_w2_nearest_median          0.80                14.29                4.41        8.80          13.92       17.56          0.36     0.99
+model_w2_median_profile          0.78                10.95                3.56        7.06          11.42       14.62          0.27     0.99
+model_w2_fastest                 1.30                13.93                4.70        9.29          14.03       17.77          0.38     0.99
+model_w3_mean_profile            0.98                11.76                4.03        7.66          11.47       14.09          0.28     1.00
+model_w3_nearest_median          0.96                15.37                4.61        9.37          14.35       18.20          0.38     0.99
+model_w3_median_profile          0.95                11.89                3.91        7.60          12.01       15.32          0.28     0.99
+model_w3_fastest                 1.34                14.68                5.11        9.76          14.47       18.23          0.39     0.99
+
+Also: model_w0_mean_profile minus car_only
+            cases             lap time error (s)         braking point error (m)       apex speed error (km/h)
+group                                                                                                         
+Qualifying    102  -0.07 [-0.18, 0.04], wins 54%  -4.37 [-7.96, -0.68], wins 72%  0.05 [-0.27, 0.40], wins 57%
+Race           98    0.18 [0.04, 0.32], wins 37%  -5.16 [-8.62, -1.88], wins 69%  0.17 [-0.22, 0.58], wins 48%
+all           200   0.05 [-0.04, 0.14], wins 46%  -4.76 [-7.27, -2.26], wins 70%  0.11 [-0.15, 0.37], wins 52%
+
+Also: model_w0_nearest_median minus car_only
+            cases             lap time error (s)       braking point error (m)      apex speed error (km/h)
+group                                                                                                      
+Qualifying    102  -0.07 [-0.18, 0.04], wins 52%  2.70 [-1.82, 7.33], wins 43%  1.23 [0.83, 1.66], wins 29%
+Race           98    0.16 [0.03, 0.30], wins 39%  0.28 [-3.88, 4.60], wins 47%  1.04 [0.60, 1.46], wins 31%
+all           200   0.04 [-0.04, 0.13], wins 46%  1.51 [-1.58, 4.63], wins 45%  1.14 [0.84, 1.43], wins 30%
+
+Also: model_w0_median_profile minus car_only
+            cases             lap time error (s)         braking point error (m)        apex speed error (km/h)
+group                                                                                                          
+Qualifying    102  -0.09 [-0.20, 0.02], wins 51%  -5.41 [-9.36, -1.47], wins 71%  -0.10 [-0.38, 0.19], wins 55%
+Race           98    0.16 [0.03, 0.30], wins 42%  -4.53 [-7.57, -1.64], wins 71%   0.17 [-0.21, 0.56], wins 45%
+all           200   0.03 [-0.05, 0.12], wins 46%  -4.98 [-7.57, -2.47], wins 71%   0.04 [-0.21, 0.28], wins 50%
+
+Also: model_w0_fastest minus car_only
+            cases           lap time error (s)       braking point error (m)      apex speed error (km/h)
+group                                                                                                    
+Qualifying    102  0.41 [0.26, 0.57], wins 30%  0.59 [-3.64, 4.92], wins 47%  2.00 [1.36, 2.78], wins 29%
+Race           98  0.73 [0.55, 0.92], wins 20%  4.48 [-0.51, 9.69], wins 43%  1.82 [1.29, 2.38], wins 20%
+all           200  0.56 [0.45, 0.69], wins 26%  2.50 [-0.81, 5.82], wins 45%  1.91 [1.49, 2.38], wins 25%
+
+Also: model_w1_nearest_median minus car_only
+            cases             lap time error (s)       braking point error (m)      apex speed error (km/h)
+group                                                                                                      
+Qualifying    102  -0.08 [-0.19, 0.04], wins 52%  2.53 [-1.43, 6.83], wins 44%  0.88 [0.53, 1.23], wins 32%
+Race           98   0.12 [-0.00, 0.24], wins 37%  2.19 [-2.46, 6.95], wins 48%  0.93 [0.47, 1.40], wins 32%
+all           200   0.02 [-0.07, 0.10], wins 44%  2.36 [-0.71, 5.56], wins 46%  0.91 [0.62, 1.19], wins 32%
+
+Also: model_w1_median_profile minus car_only
+            cases             lap time error (s)         braking point error (m)        apex speed error (km/h)
+group                                                                                                          
+Qualifying    102  -0.10 [-0.20, 0.01], wins 56%  -5.44 [-9.32, -1.56], wins 75%  -0.12 [-0.41, 0.18], wins 62%
+Race           98   0.10 [-0.01, 0.22], wins 46%  -4.96 [-8.06, -1.88], wins 66%   0.07 [-0.31, 0.45], wins 54%
+all           200   0.00 [-0.08, 0.08], wins 51%  -5.20 [-7.70, -2.72], wins 70%  -0.03 [-0.27, 0.22], wins 58%
+
+Also: model_w1_fastest minus car_only
+            cases           lap time error (s)        braking point error (m)      apex speed error (km/h)
+group                                                                                                     
+Qualifying    102  0.32 [0.19, 0.47], wins 30%  -1.29 [-4.95, 2.28], wins 48%  1.60 [1.09, 2.25], wins 25%
+Race           98  0.68 [0.51, 0.86], wins 17%   0.45 [-4.31, 5.34], wins 50%  1.70 [1.15, 2.28], wins 21%
+all           200  0.50 [0.38, 0.61], wins 24%  -0.44 [-3.42, 2.59], wins 49%  1.65 [1.27, 2.07], wins 23%
+
+Also: model_w2_mean_profile minus car_only
+            cases            lap time error (s)         braking point error (m)       apex speed error (km/h)
+group                                                                                                        
+Qualifying    102  0.01 [-0.11, 0.14], wins 47%  -4.34 [-7.70, -1.22], wins 73%  0.11 [-0.23, 0.48], wins 51%
+Race           98   0.20 [0.07, 0.33], wins 40%   -2.02 [-5.95, 2.16], wins 58%  0.38 [-0.04, 0.82], wins 53%
+all           200   0.10 [0.01, 0.19], wins 44%  -3.20 [-5.84, -0.56], wins 66%  0.24 [-0.03, 0.52], wins 52%
+
+Also: model_w2_nearest_median minus car_only
+            cases             lap time error (s)       braking point error (m)      apex speed error (km/h)
+group                                                                                                      
+Qualifying    102  -0.01 [-0.13, 0.13], wins 51%  0.57 [-2.23, 3.35], wins 49%  1.14 [0.70, 1.62], wins 30%
+Race           98    0.20 [0.07, 0.32], wins 35%  0.91 [-3.40, 5.38], wins 47%  1.30 [0.83, 1.78], wins 30%
+all           200   0.09 [-0.00, 0.18], wins 43%  0.74 [-1.86, 3.39], wins 48%  1.22 [0.89, 1.56], wins 30%
+
+Also: model_w2_median_profile minus car_only
+            cases             lap time error (s)         braking point error (m)       apex speed error (km/h)
+group                                                                                                         
+Qualifying    102  -0.01 [-0.13, 0.12], wins 49%  -4.88 [-8.46, -1.53], wins 69%  0.00 [-0.32, 0.33], wins 56%
+Race           98    0.18 [0.06, 0.30], wins 42%   -2.14 [-6.18, 2.09], wins 59%  0.30 [-0.11, 0.71], wins 51%
+all           200   0.08 [-0.01, 0.17], wins 46%  -3.54 [-6.31, -0.76], wins 64%  0.15 [-0.12, 0.41], wins 54%
+
+Also: model_w2_fastest minus car_only
+            cases           lap time error (s)       braking point error (m)      apex speed error (km/h)
+group                                                                                                    
+Qualifying    102  0.32 [0.19, 0.47], wins 33%  0.73 [-3.03, 4.41], wins 42%  1.64 [1.12, 2.26], wins 25%
+Race           98  0.73 [0.55, 0.91], wins 17%  1.85 [-2.88, 6.58], wins 45%  1.82 [1.24, 2.46], wins 21%
+all           200  0.52 [0.41, 0.64], wins 26%  1.28 [-1.67, 4.26], wins 44%  1.73 [1.33, 2.16], wins 23%
+
+Also: model_w3_mean_profile minus car_only
+            cases           lap time error (s)        braking point error (m)      apex speed error (km/h)
+group                                                                                                     
+Qualifying    102  0.15 [0.00, 0.31], wins 45%  -2.04 [-5.57, 1.38], wins 66%  0.42 [0.03, 0.83], wins 45%
+Race           98  0.34 [0.19, 0.50], wins 31%  -1.17 [-5.39, 3.26], wins 55%  0.83 [0.35, 1.32], wins 44%
+all           200  0.25 [0.14, 0.35], wins 38%  -1.61 [-4.46, 1.23], wins 60%  0.62 [0.30, 0.94], wins 44%
+
+Also: model_w3_nearest_median minus car_only
+            cases            lap time error (s)       braking point error (m)      apex speed error (km/h)
+group                                                                                                     
+Qualifying    102  0.13 [-0.02, 0.29], wins 46%   5.53 [1.77, 9.55], wins 42%  1.29 [0.84, 1.74], wins 27%
+Race           98   0.34 [0.19, 0.49], wins 31%  3.09 [-1.89, 8.29], wins 43%  1.51 [0.99, 2.03], wins 28%
+all           200   0.24 [0.13, 0.34], wins 38%   4.33 [1.16, 7.59], wins 42%  1.40 [1.05, 1.74], wins 28%
+
+Also: model_w3_median_profile minus car_only
+            cases            lap time error (s)        braking point error (m)       apex speed error (km/h)
+group                                                                                                       
+Qualifying    102  0.12 [-0.03, 0.28], wins 46%  -2.10 [-6.07, 1.76], wins 65%  0.29 [-0.08, 0.67], wins 49%
+Race           98   0.33 [0.18, 0.48], wins 30%  -1.43 [-5.60, 2.95], wins 55%   0.71 [0.26, 1.18], wins 43%
+all           200   0.22 [0.12, 0.33], wins 38%  -1.77 [-4.75, 1.16], wins 60%   0.50 [0.20, 0.80], wins 46%
+
+Also: model_w3_fastest minus car_only
+            cases           lap time error (s)       braking point error (m)      apex speed error (km/h)
+group                                                                                                    
+Qualifying    102  0.36 [0.20, 0.51], wins 31%  2.13 [-1.72, 5.94], wins 43%  1.73 [1.27, 2.23], wins 25%
+Race           98  0.77 [0.58, 0.98], wins 24%  3.39 [-1.29, 8.21], wins 43%  2.33 [1.70, 3.02], wins 17%
+all           200  0.56 [0.43, 0.69], wins 28%  2.75 [-0.19, 5.79], wins 43%  2.03 [1.63, 2.44], wins 21%
+

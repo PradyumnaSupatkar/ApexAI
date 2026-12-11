@@ -1,0 +1,20 @@
+Selection for the v2 test run, made on validation only (200 cases; reports/model_eval_val_anchor_res.txt,
+reports/model_eval_val_anchor_meta.txt), written before the test set was touched. 11 Dec 2026.
+
+Candidates: v2 (anchor_res: residual session anchor, 30k steps) and v2b (anchor_meta: v2 plus reference
+metadata and wide reference sampling, 30k steps); guidance 0, 1, 2, 3; reduction rules mean_profile,
+nearest_median, median_profile, fastest.
+
+Criterion: mean lap-time error over all validation cases (the headline metric).
+
+Best settings (lap-time error, s; car_only 0.617, car_only_nearest 0.647):
+  v2b w1 median_profile   0.617   (qualifying 0.447, race 0.795)
+  v2  w1 median_profile   0.629   (qualifying 0.461, race 0.803)
+  v2  w1 mean_profile     0.631
+
+v2b vs v2, paired, both w1 median_profile: lap time -0.011 s [-0.085, +0.059]; races -0.008 s
+[-0.125, +0.107], v2b better in 50% of race cases. v2b does not help races (the problem it was built
+for), so by the agreed rule v2 is kept.
+
+Chosen: v2 (checkpoints/anchor_res/best.pt, step 30000), guidance 1, reduction rule median_profile for
+both session types. Guidance 0 is also generated on test, for the driver-label ablation only.
