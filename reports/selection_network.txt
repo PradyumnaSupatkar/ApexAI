@@ -1,0 +1,75 @@
+Phase B pre-registration: the teammate-network pace model and its rolling backtest
+Written 2026-12-11, before any fit on seasons 2010 or later. Code: network.py; data: history.py
+(Jolpica F1, qualifying times complete from 2003, 1-10 rounds per season in 1996-2002).
+
+Already done before this file (development era only, data before 2010 only)
+  Exploratory dev backtests (1997-2009) while building the model. They found and fixed: a
+  penalty that also applied to a rookie's first team (it absorbed rookie learning; now the
+  penalty applies to moves only and rookie learning goes to an optional experience term), and
+  predictions spread too wide (sd 0.6 vs 0.48 of the actual gaps; fixed by the shrinkage and
+  driver-car-fit options below). Best hand-tried setting so far: MAE 0.394 vs zero-gap 0.390.
+  No fit has used any season from 2010 on.
+
+Target and observation
+  Qualifying (primary). Per session, the gap between two teammates in their common segment (the
+  latest segment both reached; never Q3 in 2006-2009, which ran on race fuel):
+  gap = 100 * log(t_a / t_b), percent. The car and the session's track state cancel. This is
+  the brief's y[d,s] relative to the session reference, differenced within the car.
+  Race pace (secondary): the same with each driver's median clean race lap. Its own choices are
+  made on the development era and written here before its test run.
+
+Model (network.py, Config)
+  gap = theta[a,Y] - theta[b,Y] + pi * (f_a - f_b) + e * (x_a - x_b) + g[a,team,Y] - g[b,team,Y] + noise
+  theta: driver pace per season, a random walk (step sd tau per season; first season N(0, sigma0^2)).
+  pi * f: new-team penalty, moves only (a new stint after an earlier F1 race); f = exp(-k/h) with k
+          races in the stint so far, or f = 1 in the stint's first season ("season"), or none.
+  e * x: optional experience curve, x = exp(-career races / 40).
+  g: optional driver-team-season offset (driver-car fit), sd fit_sd; unknown for a new season.
+  noise: Student-t (nu = 4) or normal; sigma fitted. MAP by IRLS, Laplace intervals.
+
+Backtest (fixed)
+  For season Y: fit on seasons < Y only. Units: a driver in a stint that starts in Y (a move:
+  change between seasons, mid-season swap or return) and his teammate in Y, both with qualifying
+  pairs before Y, at least 3 sessions together in Y after removing sessions with |gap| > 5%.
+  Rookies are excluded (no history); so are units whose teammate is a rookie. A unit where both
+  drivers are new counts once.
+  Prediction: the per-session gaps from the fit before Y (no updating within Y); the season mean
+  over the unit's sessions; an 80% interval from the posterior, the random-walk drift to Y, both
+  drivers' new driver-car offsets and the session noise divided by the number of sessions.
+  Units per era (from data presence, before fitting): development 1997-2009 45, test 2010-2024
+  53, telemetry 2025-2026 8.
+
+Baselines
+  zero        the mover is as fast as his new teammate (car_only's spirit)
+  chain       the mover's mean gap to his teammates in his last season with data, minus the
+              teammate's mean gap to his own teammates in his last season with data
+  no_penalty  the chosen network with the penalty term removed
+
+Metrics
+  Primary: MAE of the season-mean gap per unit (percent); network minus zero, paired bootstrap
+  over units (10,000 resamples), 95% CI and the share of units where the network is closer.
+  Also: network minus chain, minus no_penalty; per-session MAE; coverage of the 80% intervals;
+  the penalty estimate pi with its interval.
+Wording rule (fixed): "beats X" only if the paired CI is entirely below 0; "matches X" if it
+  contains 0; "loses to X" if it is entirely above 0.
+
+Eras
+  development 1997-2009 (fits use 1996 onwards): choose the settings below. 45 units.
+  test 2010-2024: one run with the chosen settings, reported whatever it shows. 53 units.
+  telemetry 2025-2026: one run, reported, with the note that these outcomes (including the four
+  2025 transfers) were public knowledge to whoever designed the model, so 1997-2024 is the clean
+  evidence. 8 units.
+  The development era keeps the brief's 1996-2009: it has 45 usable units (>= 40), even though
+  qualifying data before 2003 is sparse.
+
+Development choices: a full grid, chosen by the lowest development MAE of the season-mean gap
+  nu {normal with |gap|>5% dropped, Student-t nu=4 with all gaps kept}
+  tau {0.05, 0.1, 0.2}; sigma0 {0.15, 0.25, 0.5}; fit_sd {0, 0.2, 0.3, 0.45}
+  penalty {none, season, exp h=4, exp h=12}; experience {none, 40}
+  wet sessions {keep, drop}; 2003-2005 race-fuel qualifying {keep, drop}
+  = 2,304 settings. Ties within 0.002: the simpler setting (fewer terms, then larger
+  shrinkage). The minimum over 2,304 settings is optimistic, so the stop rule uses a nested
+  estimate: for each development season, choose the setting on the other development seasons and
+  score it on that season (leave one season out).
+Stop rule (from the brief): if the nested development estimate of network minus zero does not
+  beat zero (CI entirely below 0), stop, report, and ask the owner before the test run.
