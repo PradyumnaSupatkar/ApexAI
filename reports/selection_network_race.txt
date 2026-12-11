@@ -18,3 +18,7 @@ experience term; no wet or fuel-era filters (race rows). Chosen by the lowest de
 (ties within 0.002: simpler), with the nested leave-one-season-out estimate reported.
 Then the test era once and the telemetry era once with the chosen setting, reported whatever they
 show. Race pace is secondary: no stop rule; it is reported next to qualifying.
+
+Outcome of the development grid (reports/network_dev_race.txt): chosen nu4_tau0.1_s00.1_exp4_exp0_fit0 (Student-t nu 4,
+tau 0.1, sigma0 0.1, penalty exp h=4). Development nested -0.027 [-0.090, +0.038]: matches zero.
+Test era 2010-2024 and telemetry era 2025-2026 next, once each.

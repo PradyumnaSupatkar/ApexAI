@@ -1,0 +1,41 @@
+Phase B (race), development era (1997-2009): grid of the pre-registered settings (reports/selection_network*.txt)
+144 settings, 48 units each; 2.6 min
+
+zero-gap MAE 0.419; network MAE over settings: best 0.372, median 0.402, worst 0.470
+best 15 settings:
+tag
+nu4_tau0.1_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outkeep       0.3723
+nu4_tau0.1_s00.15_exp4_exp0_fit0_wetkeep_fuelkeep_outkeep      0.3752
+nu0_tau0.1_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outdrop       0.3752
+nu4_tau0.2_s00.15_exp4_exp0_fit0_wetkeep_fuelkeep_outkeep      0.3757
+nu4_tau0.2_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outkeep       0.3763
+nu4_tau0.05_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outkeep      0.3766
+nu0_tau0.05_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outdrop      0.3775
+nu0_tau0.1_s00.15_exp4_exp0_fit0_wetkeep_fuelkeep_outdrop      0.3789
+nu4_tau0.05_s00.15_exp4_exp0_fit0_wetkeep_fuelkeep_outkeep     0.3794
+nu4_tau0.2_s00.25_exp4_exp0_fit0_wetkeep_fuelkeep_outkeep      0.3805
+nu0_tau0.05_s00.15_exp4_exp0_fit0_wetkeep_fuelkeep_outdrop     0.3807
+nu0_tau0.1_s00.1_exp4_exp0_fit0.3_wetkeep_fuelkeep_outdrop     0.3811
+nu0_tau0.1_s00.15_exp4_exp0_fit0.3_wetkeep_fuelkeep_outdrop    0.3813
+nu4_tau0.1_s00.1_exp12_exp0_fit0_wetkeep_fuelkeep_outkeep      0.3820
+nu4_tau0.2_s00.25_exp4_exp0_fit0.3_wetkeep_fuelkeep_outkeep    0.3822
+
+CHOSEN: nu4_tau0.1_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outkeep
+{'nu': 4.0, 'tau': 0.1, 'penalty': 'exp', 'half_life': 4.0, 'wet': 'keep', 'fuel_era': 'keep', 'outliers': 'keep', 'sigma0': 0.1, 'experience': 0.0, 'fit_sd': 0.0, 'race_weight': 0.0}
+
+chosen setting, in-sample (optimistic): units 48, network MAE 0.372, zero 0.419
+  network minus zero -0.047 [-0.113, +0.020], closer in 65% -> matches zero; 80% interval coverage 71%
+
+nested leave-one-season-out (stop rule): units 48, network MAE 0.393, zero 0.419
+  network minus zero -0.027 [-0.090, +0.038], closer in 58% -> matches zero; 80% interval coverage 69%
+
+nested picks per season: 1997: nu4_tau0.1_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outkeep, 1998: nu4_tau0.1_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outkeep, 1999: nu0_tau0.1_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outdrop, 2000: nu4_tau0.1_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outkeep, 2001: nu4_tau0.1_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outkeep, 2002: nu0_tau0.05_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outdrop, 2003: nu4_tau0.1_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outkeep, 2004: nu4_tau0.1_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outkeep, 2005: nu4_tau0.1_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outkeep, 2006: nu0_tau0.05_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outdrop, 2007: nu4_tau0.1_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outkeep, 2008: nu0_tau0.1_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outdrop, 2009: nu0_tau0.05_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outdrop
+  mean MAE by nu: 0.0 0.409, 4.0 0.401
+  mean MAE by tau: 0.05 0.407, 0.1 0.402, 0.2 0.406
+  mean MAE by sigma0: 0.1 0.392, 0.15 0.394, 0.25 0.401, 0.5 0.433
+  mean MAE by fit_sd: 0.0 0.408, 0.3 0.402
+  mean MAE by penalty: exp 0.400, none 0.415
+  mean MAE by half_life: 4.0 0.397, 6.0 0.415, 12.0 0.404
+  mean MAE by experience: 0.0 0.405
+  mean MAE by wet: keep 0.405
+  mean MAE by fuel_era: keep 0.405
