@@ -1,0 +1,35 @@
+Phase C pre-registration: pace from the teammate network, shape from the ghost-lap model.
+Written 2026-12-12, before any phase C model sampling (only a 6-case smoke test of the code on
+valc with the old v2 checkpoint, 2 samples, 4 steps; its numbers were not looked at for choices
+and the file was deleted).
+
+Held-out sets (splits.py, committed in 0ffa381 before training):
+  valc      6 training-era moves (ALO Aston Martin 2023, GAS Alpine 2023, HUL Haas 2023,
+            RIC AlphaTauri 2023, COL Alpine 2025, TSU Red Bull 2025): development and checks
+  test2026  5 pairs of 2026 moves (BOT and PER Cadillac, HAD Red Bull, LAW Red Bull,
+            TSU Racing Bulls): run ONCE, after valc, with everything below fixed
+Model: checkpoints/anchor_c/best.pt, the v2 recipe (anchor, residual, 30k steps, batch 128,
+  bf16) retrained on laps_c.csv train only, so no valc or test2026 lap was trained on.
+  Cadillac 2026 (both drivers held out) is not in the team vocabulary: encoded as unknown;
+  the car enters through the teammate's reference lap.
+Judge: checkpoints/teammate_judge_c.pt, retrained on laps_c.csv train only; calibrated per pair
+  on the teammate's real laps only (reports/teammate_judge_c.txt; that report shows the judge's
+  accuracy on real held-out laps, as for v2: a check of the judge, not of any method).
+Sampling: guidance 1.0, 16 samples, 50 DDIM steps, reduction 'chosen' (as v2).
+Network: phase B settings, unchanged (qualifying: nu4 tau0.05 sigma0 0.1 exp h4 wet drop; race:
+  nu4 tau0.1 sigma0 0.1 exp h4), fitted on seasons before the case's season, with the new-team
+  penalty for the races already done in the new stint (round order from the data).
+
+Methods (phase_c.py):
+  netscale  the model's lap, its speed scaled by one factor to the network's lap time
+            T = t(teammate's lap) * exp(gap / 100)
+  net_mate  the teammate's lap re-timed to T (control: network pace, teammate's shape)
+Primary result: netscale minus car_only, all test2026 cases, the three headline metrics, with the
+  wording rule (beats / matches / loses by the 95% CI). Secondary: net_mate minus car_only (pace),
+  netscale minus net_mate (shape), netscale minus model_w1, netscale minus car_only_mean, judge P.
+
+Disclosure: the phase B telemetry-era backtest (reports/network_backtest_telemetry.txt) already
+showed the actual 2026 season-mean qualifying gaps of several of these pairs. Nothing here was
+chosen with them; the network settings were fixed before that run.
+valc is development: if valc shows a bug, it may be fixed and valc re-run (reported); no method
+choice is made from test2026.

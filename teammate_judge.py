@@ -104,15 +104,15 @@ def probs(model, x, circ, mask, bs=1024) -> torch.Tensor:
     return torch.cat(out)
 
 
-def transfer_rows(d: pd.DataFrame) -> pd.DataFrame:
+def transfer_rows(d: pd.DataFrame, pairs=None) -> pd.DataFrame:
     """Real laps in the four new cars, in the sessions where the test driver has laps: the test
     driver's laps (test split) and the 2025 teammate's laps (train split, never trained on)."""
     parts = []
-    for drv, team, yr in splits.TEST_PAIRS:
-        tgt = d[(d["split"] == "test") & (d["driver"] == drv) & (d["team"] == team) & (d["year"] == yr)]
+    for drv, team, yr, sp in pairs or [(*p, "test") for p in splits.TEST_PAIRS]:
+        tgt = d[(d["split"] == sp) & (d["driver"] == drv) & (d["team"] == team) & (d["year"] == yr)]
         mates = d[(d["team"] == team) & (d["year"] == yr) & (d["driver"] != drv) & d["tag"].isin(set(tgt["tag"]))
                   & (d["split"] != "quarantine")]
-        parts.append(pd.concat([tgt, mates]).assign(pair=drv))
+        parts.append(pd.concat([tgt, mates]).assign(pair=drv, key=f"{drv} {team} {yr}"))
     return pd.concat(parts)
 
 
@@ -122,13 +122,20 @@ def main():
     ap.add_argument("--subset", type=int, default=0, help="train on this many laps only (smoke test)")
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--max-minutes", type=float, default=50)
+    ap.add_argument("--phase-c", action="store_true", help="train on the phase C split (laps_c.csv), calibrate on "
+                    "the valc and test2026 pairs; writes teammate_judge_c.pt and reports/teammate_judge_c.txt")
     a = ap.parse_args()
+    ckpt, report, index, vocab, pairs = CKPT, REPORT, data.INDEX, data.VOCAB, None
+    if a.phase_c:
+        ckpt, report = CKPT.replace(".pt", "_c.pt"), REPORT.replace(".txt", "_c.txt")
+        index, vocab = splits.OUT_C, splits.VOCAB_C
+        pairs = [(*p, "valc") for p in splits.VALC_PAIRS] + [(*p, "test2026") for p in splits.TEST2026_PAIRS]
     dev = cpu_guard.device(a.device)
     torch.manual_seed(0)
 
-    d = data.load_split(["train", "val", "test"])
+    d = data.load_split(["train", "val", "test"] + (["valc", "test2026"] if a.phase_c else []), index)
     laps = data.load_laps(d)
-    v = data.load_vocabs()
+    v = data.load_vocabs(vocab)
     X = torch.from_numpy(classifier.style_inputs(d, laps, classifier.session_means(d, laps)))
     del laps
     y = torch.from_numpy(v["driver"].encode(d["driver"]))
@@ -149,7 +156,7 @@ def main():
     W_tr = balance_weights(d, tr)
     W_va = balance_weights(d, va)
 
-    tf = transfer_rows(d)
+    tf = transfer_rows(d, pairs)
     te = d.index.get_indexer(tf.index)
     M_te = candidate_mask(d, te, tf, v["driver"])
 
@@ -191,20 +198,21 @@ def main():
     z = pair_logit(p, test_ids, M_te).numpy()                  # log P(test driver) - log P(teammate)
     tf = tf.assign(z=z)
     calib, rows_q = {}, []
-    for drv, g in tf.groupby("pair", sort=False):
+    for key, g in tf.groupby("key", sort=False):
+        drv = g["pair"].iloc[0]
         own, mate = g[g["driver"] == drv], g[g["driver"] != drv]
         tau = float(np.median(mate["z"]))
-        calib[drv] = tau
+        calib[drv if pairs is None else key] = tau
         tpr = float((own["z"] > tau).mean())
         raw = 0.5 * ((own["z"] > 0).mean() + (mate["z"] <= 0).mean())
-        rows_q.append({"pair": drv, "mate": mate["driver"].mode().iloc[0], "team": g["team"].iloc[0], "tau": tau,
+        rows_q.append({"pair": drv, "mate": mate["driver"].mode().iloc[0], "team": g["key"].iloc[0].split(" ", 1)[1], "tau": tau,
                        "own_raw": float((own["z"] > 0).mean()), "mate_raw": float((mate["z"] <= 0).mean()),
                        "raw_bal": raw, "tpr": tpr, "bal": 0.5 * (tpr + 0.5),
                        "auc": auc(own["z"].to_numpy(), mate["z"].to_numpy()), "n_own": len(own), "n_mate": len(mate)})
 
     os.makedirs(os.path.dirname(CKPT), exist_ok=True)
     torch.save({"model": model.state_dict(), "vocab_driver": v["driver"].itos, "vocab_circuit": v["circuit"].itos,
-                "vocab_team": v["team_season"].itos, "calibration": calib}, CKPT)
+                "vocab_team": v["team_season"].itos, "calibration": calib}, ckpt)
 
     out = io.StringIO()
     out.write("Within-car teammate judge (balanced per car-session, calibrated per pair)\n")
@@ -225,15 +233,15 @@ def main():
               "half the teammate's laps score as the teammate. Quality = balanced accuracy at tau\n"
               "= 0.5 * (share of the test driver's laps above tau + 0.5); AUC is threshold-free.\n")
     for q in rows_q:
-        out.write(f"  {q['pair']} vs {q['mate']} ({q['team']} 2025): uncalibrated: {q['pair']} laps recognised "
+        out.write(f"  {q['pair']} vs {q['mate']} ({q['team']}): uncalibrated: {q['pair']} laps recognised "
                   f"{q['own_raw']:.3f}, {q['mate']} laps {q['mate_raw']:.3f}, balanced {q['raw_bal']:.3f}\n"
                   f"      calibrated (tau {q['tau']:+.2f}): {q['pair']} laps above tau {q['tpr']:.3f} "
                   f"(n={q['n_own']}), balanced accuracy {q['bal']:.3f}; AUC {q['auc']:.3f} (n={q['n_mate']} teammate laps)\n")
-    out.write(f"  mean over the four pairs: calibrated balanced accuracy {np.mean([q['bal'] for q in rows_q]):.3f}, "
+    out.write(f"  mean over the pairs: calibrated balanced accuracy {np.mean([q['bal'] for q in rows_q]):.3f}, "
               f"AUC {np.mean([q['auc'] for q in rows_q]):.3f}\n")
     text = out.getvalue()
     print(text)
-    with open(REPORT, "w", encoding="utf-8") as f:
+    with open(report, "w", encoding="utf-8") as f:
         f.write(text)
 
 

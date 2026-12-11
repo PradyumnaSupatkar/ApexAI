@@ -70,7 +70,9 @@ CHOSEN = os.path.join(ROOT, "data", "splits", "reduction.json")
 SHRINK = os.path.join(ROOT, "data", "splits", "shrink.json")
 ALPHAS = [round(0.1 * i, 1) for i in range(11)]
 KEYS = ["driver", "tag"]
-HELD_OUT = {"test": splits.TEST_PAIRS, "quarantine": splits.QUARANTINE_PAIRS}   # pair-based held-out splits
+HELD_OUT = {"test": splits.TEST_PAIRS, "quarantine": splits.QUARANTINE_PAIRS,   # pair-based held-out splits
+            "valc": splits.VALC_PAIRS, "test2026": splits.TEST2026_PAIRS}       # phase C (laps_c.csv)
+PHASE_C = ("valc", "test2026")
 
 
 # ---------------------------------------------------------------- cases
@@ -206,15 +208,15 @@ def select_shrink(gen, cs, mate_laps, tgt_laps, a) -> str:
 
 # ---------------------------------------------------------------- judge
 
-def load_judge(dev):
-    ck = torch.load(JUDGE, map_location=dev, weights_only=False)
+def load_judge(dev, path=JUDGE):
+    ck = torch.load(path, map_location=dev, weights_only=False)
     m = classifier.DriverID(len(ck["vocab_driver"]), len(ck["vocab_circuit"]), len(ck["vocab_team"]))
     m.load_state_dict(ck["model"])
     return m.to(dev).eval(), ck
 
 
 def judge_p(judge, ck, laps: np.ndarray, tags, circuits, candidates, drivers, means: dict, dev,
-            calibrate: bool = True) -> np.ndarray:
+            calibrate: bool = True, keys=None) -> np.ndarray:
     """P(intended driver) from the within-car judge, choosing only among `candidates` (the driver
     and his teammates): sigmoid(z - tau), z = log P(driver) - log P(others), tau the test pair's
     calibration (0 when calibrate is False). NaN where there is no teammate."""
@@ -229,10 +231,56 @@ def judge_p(judge, ck, laps: np.ndarray, tags, circuits, candidates, drivers, me
             mask[i, dv.get(c, 0)] = True
     y = torch.tensor([dv.get(dr, 0) for dr in drivers], device=dev)
     z = teammate_judge.pair_logit(teammate_judge.probs(judge, x, circ, mask), y, mask).cpu().numpy()
-    tau = np.array([ck.get("calibration", {}).get(dr, 0.0) if calibrate else 0.0 for dr in drivers])
+    cal = ck.get("calibration", {})
+    keys = keys if keys is not None else drivers
+    tau = np.array([cal.get(k, cal.get(dr, 0.0)) if calibrate else 0.0 for k, dr in zip(keys, drivers)])
     p = 1 / (1 + np.exp(-(z - tau)))
     p[[len(c) < 2 for c in candidates]] = np.nan
     return p
+
+
+# ---------------------------------------------------------------- phase C
+
+def phase_c_rows(cs, d, gen, mate_laps, tgt_laps, bands, judge, jck, jargs, cands, means, dev, calib, jkeys) -> list:
+    """netscale (model shape at the network's pace) and net_mate (teammate's lap at the network's
+    pace), see phase_c.py. Also records the network gap per case."""
+    import phase_c as pc
+    tg = pc.Targets()
+    rounds = pc.rounds_of(d)
+    rows, laps_ns, laps_nm, info = [], [], [], []
+    for j in range(len(cs)):
+        r = cs.loc[j]
+        L = float(r["lap_length_m"])
+        g, known = tg.gap(r["driver"], r["mate_driver"], r["team"], int(r["year"]), r["session"],
+                          rounds[(int(r["year"]), r["circuit"])])
+        T = pc.lap_time(mate_laps[j], L) * np.exp(g / 100)
+        ns, alpha = pc.netscale(gen[j], mate_laps[j], T, L)   # alpha: the speed factor applied
+        laps_ns.append(ns)
+        laps_nm.append(pc.to_time(mate_laps[j], T, L))
+        info.append({"net_gap": g, "net_known": known, "alpha": alpha})
+    for name, reps in (("netscale", laps_ns), ("net_mate", laps_nm)):
+        reps = np.stack(reps)
+        pj = judge_p(judge, jck, reps, *jargs, cands, list(cs["driver"]), means, dev, calib, jkeys)
+        for j in range(len(cs)):
+            rows.append({**{k: cs.loc[j, k] for k in ["driver", "team", "tag", "circuit", "session"]}, "method": name,
+                         **score(reps[j], tgt_laps[j], float(cs.loc[j, "lap_length_m"]), bands), "judge_p": pj[j],
+                         **info[j]})
+    return rows
+
+
+def phase_c_block(r: pd.DataFrame, split: str, primary: str) -> str:
+    out = io.StringIO()
+    nk = r[(r["method"] == "netscale")]
+    out.write(f"PHASE C. Network gap known for {int(nk['net_known'].sum())} of {len(nk)} cases (others: gap 0, the "
+              f"teammate's time). Network gap mean {nk['net_gap'].mean():+.3f}%; netscale speed factor median "
+              f"{nk['alpha'].median():.4f}.\n\n")
+    for a_, b_, what in [("netscale", "car_only", "MAIN (phase C): netscale minus car_only"),
+                         ("net_mate", "car_only", "pace only: net_mate minus car_only (teammate's lap re-timed by the network)"),
+                         ("netscale", "net_mate", "shape only: netscale minus net_mate (same lap time, model shape vs teammate shape)"),
+                         ("netscale", primary, f"netscale minus {primary} (the model's own lap time)"),
+                         ("netscale", "car_only_mean", "netscale minus car_only_mean (control for averaging)")]:
+        out.write(what + "\n" + paired(r, a_, b_, groups_for(r, split)) + "\n\n")
+    return out.getvalue()
 
 
 # ---------------------------------------------------------------- main
@@ -247,7 +295,7 @@ def score(pred: np.ndarray, true: np.ndarray, L: float, bands) -> dict:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt", default=os.path.join(ROOT, "checkpoints", "dit", "best.pt"))
-    ap.add_argument("--split", default="test", choices=["test", "quarantine", "val"])
+    ap.add_argument("--split", default="test", choices=["test", "quarantine", "val", "valc", "test2026"])
     ap.add_argument("--n-val", type=int, default=200, help="validation cases (random subset; 0 = all)")
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--guidance", type=float, nargs="+", default=[1.0])
@@ -268,7 +316,8 @@ def main():
     t0 = time.time()
 
     model, vocabs, mean, std, ck = train.load(a.ckpt, dev)
-    d = data.load_split()
+    phase_c = a.split in PHASE_C
+    d = data.load_split(None, splits.OUT_C if phase_c else data.INDEX)
     cs = build_cases(d, a.split, a.n_val)
     if a.limit:
         cs = cs.head(a.limit)
@@ -284,10 +333,11 @@ def main():
     has_mate = (cs["mate"] >= 0).to_numpy()
     mate_laps = np.stack([laps[pos[m]] if m >= 0 else np.full_like(tgt_laps[0], np.nan) for m in cs["mate"]])
     bands = metrics.load_bands()
-    judge, jck = load_judge(dev)
+    judge, jck = load_judge(dev, JUDGE.replace(".pt", "_c.pt") if phase_c else JUDGE)
     cands = [[r["driver"]] + r["mates"] for _, r in cs.iterrows()]
     jargs = (list(cs["tag"]), list(cs["circuit"]))
     calib = a.split in HELD_OUT   # quarantine: the 2025 per-pair calibration (same drivers)
+    jkeys = [f"{r['driver']} {r['team']} {r['year']}" for _, r in cs.iterrows()]
     unknown = {f: int((vocabs[f].encode(cs[f]) == 0).sum()) for f in data.COND_FIELDS}
     K = a.samples
     chosen = load_chosen() if "chosen" in a.rules else None
@@ -302,12 +352,14 @@ def main():
         else:
             gen = generate(model, vocabs, mean, std, cs, K, a.steps, w, dev, a.chunk, extra=extra_fn)
         to_save[key] = gen.astype(np.float16)
+        if w == a.primary:
+            gen_keep_raw = gen
         if a.select_shrink and w == a.primary:
             shrink_text = select_shrink(gen, cs, mate_laps, tgt_laps, a)
             print(shrink_text, flush=True)
         rep_k = lambda xs: [x for x in xs for _ in range(K)]  # noqa: E731
         pk = judge_p(judge, jck, gen.reshape(len(cs) * K, 256, -1), rep_k(jargs[0]), rep_k(jargs[1]),
-                     rep_k(cands), rep_k(list(cs["driver"])), means, dev, calib).reshape(len(cs), K)
+                     rep_k(cands), rep_k(list(cs["driver"])), means, dev, calib, rep_k(jkeys)).reshape(len(cs), K)
         for rule in a.rules:
             name = f"model_w{w:g}" + ("" if len(a.rules) == 1 else f"_{rule}")
             reps = np.stack([reduce(gen[j], cs.loc[j, "session"], float(cs.loc[j, "lap_length_m"]), rule, chosen,
@@ -320,16 +372,20 @@ def main():
                              "method": name, **score(reps[j], tgt_laps[j], float(cs.loc[j, "lap_length_m"]), bands),
                              "judge_p": float(np.nanmean(pk[j])) if has_mate[j] else np.nan})
         print(f"guidance {w:g}: done ({(time.time() - t0) / 60:.1f} min)", flush=True)
+    if phase_c:   # pace from the teammate network, shape from the model (phase_c.py)
+        rows += phase_c_rows(cs, d, gen_keep_raw, mate_laps, tgt_laps, bands, judge, jck, jargs, cands, means, dev,
+                             calib, jkeys)
     if a.save_samples:
         np.savez_compressed(a.save_samples, **to_save, target=cs["target"].to_numpy())
 
     # car_only (both splits) and real-lap judge references
-    p_real = judge_p(judge, jck, tgt_laps, *jargs, cands, list(cs["driver"]), means, dev, calib)
+    p_real = judge_p(judge, jck, tgt_laps, *jargs, cands, list(cs["driver"]), means, dev, calib, jkeys)
     p_mate = np.full(len(cs), np.nan)
     if has_mate.any():
         idx = np.where(has_mate)[0]
         p_mate[idx] = judge_p(judge, jck, mate_laps[idx], [jargs[0][i] for i in idx], [jargs[1][i] for i in idx],
-                              [cands[i] for i in idx], list(cs["driver"].iloc[idx]), means, dev, calib)
+                              [cands[i] for i in idx], list(cs["driver"].iloc[idx]), means, dev, calib,
+                              [jkeys[i] for i in idx])
     for j in np.where(has_mate)[0]:
         rows.append({**{k: cs.loc[j, k] for k in ["driver", "team", "tag", "circuit", "session"]}, "method": "car_only",
                      **score(mate_laps[j], tgt_laps[j], float(cs.loc[j, "lap_length_m"]), bands), "judge_p": p_mate[j]})
@@ -419,7 +475,7 @@ def signed_block(r: pd.DataFrame, methods: list[str]) -> str:
 
 def summary(res, a, ck, unknown, n_cases, secs) -> str:
     out = io.StringIO()
-    out.write(f"Ghost laps on {dict(test='the held-out 2025 transfers', quarantine='the quarantine set (the four pairs in 2026)').get(a.split, 'validation sessions')} vs. baselines\n")
+    out.write(f"Ghost laps on {dict(test='the held-out 2025 transfers', quarantine='the quarantine set (the four pairs in 2026)', valc='the phase C validation moves (2023, 2025)', test2026='the phase C test set (2026 moves)').get(a.split, 'validation sessions')} vs. baselines\n")
     out.write(f"checkpoint {a.ckpt} (step {ck['step']}), {a.samples} samples per case, {a.steps} DDIM steps; "
               f"reduction rules {a.rules}; {n_cases} cases; {secs / 60:.1f} min\n")
     if a.load_samples:
@@ -433,11 +489,13 @@ def summary(res, a, ck, unknown, n_cases, secs) -> str:
     models = [m for m in dict.fromkeys(res["method"]) if m.startswith("model_")]
     primary = next((m for m in models if m.startswith(f"model_w{a.primary:g}")), models[0])
 
+    if a.split in PHASE_C:
+        out.write(phase_c_block(r, a.split, primary))
     out.write(f"MAIN RESULT: {primary} minus car_only (the teammate's lap in the same car and session), same cases.\n"
               "Negative = the model is closer to the driver's real lap; 'wins' = share of cases where it is.\n")
     out.write(paired(r, primary, "car_only", groups_for(r, a.split)) + "\n\n")
     out.write("Signed lap-time error, generated (or baseline) minus real: mean (bias) and std (spread), seconds\n")
-    out.write(signed_block(r, models + ["car_only", "car_only_nearest", "car_only_mean"]) + "\n\n")
+    out.write(signed_block(r, models + ["car_only", "car_only_nearest", "car_only_mean", "net_mate", "netscale"]) + "\n\n")
     out.write(f"Control for averaging: {primary} minus car_only_mean (the pointwise mean of up to {MATE_K} of the\n"
               "teammate's real laps nearest in lap time to the car_only lap). An averaged lap has smoother braking\n"
               "and apex traces; a corner-level gain over car_only that car_only_mean also has is an averaging\n"
@@ -453,9 +511,10 @@ def summary(res, a, ck, unknown, n_cases, secs) -> str:
     out.write("Style: within-car judge, mean P(driver) between the driver and the teammate"
               + (" (calibrated per test pair)" if a.split in HELD_OUT else " (uncalibrated)") + ".\n"
               "Read the model against the two real-lap columns.\n")
-    out.write(judge_block(r, models, a.split) + "\n\n")
+    out.write(judge_block(r, models + [m for m in ("netscale", "net_mate") if m in set(r["method"])], a.split) + "\n\n")
 
-    methods = [m for m in baselines.METHODS + ["car_only_nearest", "car_only_mean"] + models if m in set(r["method"])]
+    methods = [m for m in baselines.METHODS + ["car_only_nearest", "car_only_mean", "net_mate", "netscale"] + models
+               if m in set(r["method"])]
     for sess in (None, "Qualifying", "Race"):
         part = r if sess is None else r[r["session"] == sess]
         if part.empty:

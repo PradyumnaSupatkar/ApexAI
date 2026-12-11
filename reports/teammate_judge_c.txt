@@ -1,0 +1,48 @@
+Within-car teammate judge (balanced per car-session, calibrated per pair)
+441,721 parameters (classifier.py network); softmax over the drivers of the same car in the same session only; inputs speed, throttle, brake, lateral minus the session mean lap; CPU
+training laps 46,542 (train laps whose car had another train driver in that session), validation laps 7,527; loss weighted so each driver of a car-session has equal weight
+largest groups of train laps dropped (no teammate in that session): Ferrari 2025 1022, Haas F1 Team 2025 989, Red Bull Racing 2025 955, Kick Sauber 2025 950, Williams 2025 946, Ferrari 2026 900
+
+epoch 1: train loss 0.689, val within-car balanced accuracy 0.574  (0.7 min)
+epoch 2: train loss 0.620, val within-car balanced accuracy 0.601  (1.3 min)
+epoch 3: train loss 0.551, val within-car balanced accuracy 0.657  (2.0 min)
+epoch 4: train loss 0.478, val within-car balanced accuracy 0.693  (2.6 min)
+epoch 5: train loss 0.397, val within-car balanced accuracy 0.673  (3.2 min)
+epoch 6: train loss 0.322, val within-car balanced accuracy 0.713  (3.7 min)
+epoch 7: train loss 0.241, val within-car balanced accuracy 0.724  (4.3 min)
+epoch 8: train loss 0.169, val within-car balanced accuracy 0.740  (4.9 min)
+epoch 9: train loss 0.106, val within-car balanced accuracy 0.741  (5.5 min)
+epoch 10: train loss 0.064, val within-car balanced accuracy 0.742  (6.1 min)
+epoch 11: train loss 0.045, val within-car balanced accuracy 0.743  (6.7 min)
+epoch 12: train loss 0.038, val within-car balanced accuracy 0.743  (7.2 min)
+
+Validation (unseen sessions, teammates seen in training): within-car balanced accuracy 0.743 (chance 0.5)
+
+Held-out transfers: real 2025 laps in the new car, test driver vs new teammate. Neither driver's
+laps in that car were used for training; the pair was never trained.
+Calibration: tau = median z of the teammate's laps (z = log P(test driver) - log P(teammate)), so
+half the teammate's laps score as the teammate. Quality = balanced accuracy at tau
+= 0.5 * (share of the test driver's laps above tau + 0.5); AUC is threshold-free.
+  ALO vs STR (Aston Martin 2023): uncalibrated: ALO laps recognised 0.849, STR laps 0.489, balanced 0.669
+      calibrated (tau +0.15): ALO laps above tau 0.842 (n=1142), balanced accuracy 0.671; AUC 0.769 (n=1037 teammate laps)
+  GAS vs OCO (Alpine 2023): uncalibrated: GAS laps recognised 0.957, OCO laps 0.959, balanced 0.958
+      calibrated (tau -10.88): GAS laps above tau 1.000 (n=1077), balanced accuracy 0.750; AUC 0.992 (n=969 teammate laps)
+  HUL vs MAG (Haas F1 Team 2023): uncalibrated: HUL laps recognised 0.746, MAG laps 0.754, balanced 0.750
+      calibrated (tau -3.47): HUL laps above tau 0.921 (n=1066), balanced accuracy 0.711; AUC 0.838 (n=1005 teammate laps)
+  RIC vs TSU (AlphaTauri 2023): uncalibrated: RIC laps recognised 0.766, TSU laps 0.496, balanced 0.631
+      calibrated (tau +0.07): RIC laps above tau 0.761 (n=376), balanced accuracy 0.630; AUC 0.680 (n=365 teammate laps)
+  COL vs GAS (Alpine 2025): uncalibrated: COL laps recognised 0.636, GAS laps 0.786, balanced 0.711
+      calibrated (tau -3.74): COL laps above tau 0.906 (n=918), balanced accuracy 0.703; AUC 0.801 (n=897 teammate laps)
+  TSU vs VER (Red Bull Racing 2025): uncalibrated: TSU laps recognised 0.631, VER laps 0.656, balanced 0.644
+      calibrated (tau -1.50): TSU laps above tau 0.782 (n=1093), balanced accuracy 0.641; AUC 0.711 (n=1069 teammate laps)
+  BOT vs PER (Cadillac 2026): uncalibrated: BOT laps recognised 0.135, PER laps 0.897, balanced 0.516
+      calibrated (tau -3.32): BOT laps above tau 0.611 (n=682), balanced accuracy 0.556; AUC 0.590 (n=786 teammate laps)
+  PER vs BOT (Cadillac 2026): uncalibrated: PER laps recognised 0.902, BOT laps 0.135, balanced 0.518
+      calibrated (tau +2.54): PER laps above tau 0.634 (n=825), balanced accuracy 0.567; AUC 0.610 (n=682 teammate laps)
+  HAD vs VER (Red Bull Racing 2026): uncalibrated: HAD laps recognised 0.823, VER laps 0.347, balanced 0.585
+      calibrated (tau +1.87): HAD laps above tau 0.668 (n=832), balanced accuracy 0.584; AUC 0.609 (n=903 teammate laps)
+  LAW vs VER (Red Bull Racing 2026): uncalibrated: LAW laps recognised 0.705, VER laps 0.602, balanced 0.653
+      calibrated (tau -0.75): LAW laps above tau 0.846 (n=149), balanced accuracy 0.673; AUC 0.770 (n=113 teammate laps)
+  TSU vs LIN (Racing Bulls 2026): uncalibrated: TSU laps recognised 0.603, LIN laps 0.769, balanced 0.686
+      calibrated (tau -3.58): TSU laps above tau 0.730 (n=141), balanced accuracy 0.615; AUC 0.682 (n=156 teammate laps)
+  mean over the pairs: calibrated balanced accuracy 0.646, AUC 0.732
