@@ -23,6 +23,10 @@ Reduction: K samples -> one lap per case, by a rule (RULES):
   mean_profile   pointwise mean of the K laps
   legacy         fastest in qualifying, the median-time sample in the race (model v1's rule)
   chosen         the per-session-type rule chosen on validation (data/splits/reduction.json)
+  shrink         anchor models: reference + alpha * (median_profile - reference), alpha per session
+                 type chosen on validation (--select-shrink -> data/splits/shrink.json). The model's
+                 change to the teammate's lap carries signal but overshoots; alpha scales it back
+                 (alpha 0 is car_only, alpha 1 is median_profile)
 Several rules can be scored in one run (--rules); --select picks, per session type, the rule with
 the lowest mean lap-time error and writes data/splits/reduction.json (validation only).
 
@@ -63,6 +67,8 @@ import train
 ROOT = os.path.dirname(os.path.abspath(__file__))
 JUDGE = teammate_judge.CKPT
 CHOSEN = os.path.join(ROOT, "data", "splits", "reduction.json")
+SHRINK = os.path.join(ROOT, "data", "splits", "shrink.json")
+ALPHAS = [round(0.1 * i, 1) for i in range(11)]
 KEYS = ["driver", "tag"]
 
 
@@ -161,10 +167,40 @@ def load_chosen() -> dict:
         return json.load(f)
 
 
-def reduce(samples: np.ndarray, session: str, L: float, rule: str, chosen: dict | None = None) -> np.ndarray:
+def shrink(samples: np.ndarray, ref: np.ndarray, alpha: float) -> np.ndarray:
+    return diffusion.postprocess(ref + alpha * (np.median(samples, axis=0) - ref))
+
+
+def reduce(samples: np.ndarray, session: str, L: float, rule: str, chosen: dict | None = None,
+           ref: np.ndarray | None = None, alphas: dict | None = None) -> np.ndarray:
     if rule == "chosen":
         rule = (chosen or load_chosen())[session]
+    if rule == "shrink":
+        return shrink(samples, ref, (alphas or json.load(open(SHRINK)))[session])
     return RULES[rule](samples, session, L)
+
+
+def select_shrink(gen, cs, mate_laps, tgt_laps, a) -> str:
+    """Validation only: per session type, the alpha with the lowest mean lap-time error of
+    shrink(samples, teammate lap, alpha); writes data/splits/shrink.json."""
+    if a.split != "val":
+        raise SystemExit("--select-shrink is for validation only")
+    L = cs["lap_length_m"].to_numpy(float)
+    t = lambda x, l: metrics.profile_time(metrics.phys(x)["speed"], l)  # noqa: E731
+    err = np.array([[abs(t(shrink(gen[j], mate_laps[j], al), L[j]) - t(tgt_laps[j], L[j])) for j in range(len(cs))]
+                    for al in ALPHAS])
+    out = io.StringIO()
+    out.write(f"Shrink selection on validation (guidance {a.primary:g}, mean lap-time error by alpha):\n")
+    chosen = {}
+    for sess in ("Qualifying", "Race"):
+        m = (cs["session"] == sess).to_numpy()
+        e = err[:, m].mean(1)
+        out.write(f"  {sess}: " + ", ".join(f"{al:.1f} {v:.3f} s" for al, v in zip(ALPHAS, e)) + "\n")
+        chosen[sess] = ALPHAS[int(np.argmin(e))]
+    with open(SHRINK, "w") as f:
+        json.dump({**chosen, "chosen_on": f"validation, {a.ckpt}, guidance {a.primary:g}, tag {a.tag}"}, f, indent=1)
+    out.write(f"  chosen: {chosen} -> {SHRINK}\n")
+    return out.getvalue()
 
 
 # ---------------------------------------------------------------- judge
@@ -217,6 +253,7 @@ def main():
     ap.add_argument("--primary", type=float, default=1.0, help="guidance value of the main result (fixed in advance)")
     ap.add_argument("--rules", nargs="+", default=["chosen"], help=f"reduction rules: {list(RULES)} or chosen")
     ap.add_argument("--select", action="store_true", help="validation: write the best rule per session type")
+    ap.add_argument("--select-shrink", action="store_true", help="validation: write the shrink alpha per session type")
     ap.add_argument("--samples", type=int, default=16, help="samples per case")
     ap.add_argument("--steps", type=int, default=50, help="DDIM steps")
     ap.add_argument("--chunk", type=int, default=512, help="samples per sampler batch")
@@ -264,12 +301,16 @@ def main():
         else:
             gen = generate(model, vocabs, mean, std, cs, K, a.steps, w, dev, a.chunk, extra=extra_fn)
         to_save[key] = gen.astype(np.float16)
+        if a.select_shrink and w == a.primary:
+            shrink_text = select_shrink(gen, cs, mate_laps, tgt_laps, a)
+            print(shrink_text, flush=True)
         rep_k = lambda xs: [x for x in xs for _ in range(K)]  # noqa: E731
         pk = judge_p(judge, jck, gen.reshape(len(cs) * K, 256, -1), rep_k(jargs[0]), rep_k(jargs[1]),
                      rep_k(cands), rep_k(list(cs["driver"])), means, dev, calib).reshape(len(cs), K)
         for rule in a.rules:
             name = f"model_w{w:g}" + ("" if len(a.rules) == 1 else f"_{rule}")
-            reps = np.stack([reduce(gen[j], cs.loc[j, "session"], float(cs.loc[j, "lap_length_m"]), rule, chosen)
+            reps = np.stack([reduce(gen[j], cs.loc[j, "session"], float(cs.loc[j, "lap_length_m"]), rule, chosen,
+                                    ref=mate_laps[j])
                              for j in range(len(cs))])
             if w == a.primary and rule == a.rules[0]:
                 gen_keep[w] = reps
@@ -317,6 +358,8 @@ def main():
                             "(no reference) and are not generated; car_only has none there either\n\n", 1)
     if a.select:
         text += select_rules(allres, a)
+    if a.select_shrink:
+        text += shrink_text
     print(text)
     with open(os.path.join(ROOT, "reports", f"model_eval{a.tag}.txt"), "w", encoding="utf-8") as f:
         f.write(text)

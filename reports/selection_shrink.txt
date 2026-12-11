@@ -1,0 +1,35 @@
+Shrink rule for model v2: selection on validation, recorded before any held-out run (2026-12-11)
+
+Why: on the v2 test run the model's change to the teammate's lap (model lap time minus car_only lap
+time) correlated with the real change, but overshot it, so the model lost to car_only on lap time.
+The same pattern is in validation: in races the model's change has std 0.72 s and correlation
++0.08 with the real change.
+Disclosure: that diagnosis used the per-case test results already reported (run 3). The
+correlation of predicted and real change on test was computed (about +0.4, with or without the
+driver label) before this rule was chosen. No test lap time was computed with the shrink rule.
+The alphas below come from validation only.
+
+Rule: shrink = teammate lap + alpha * (median_profile of 16 samples - teammate lap), post-processed.
+alpha 0 is car_only, alpha 1 is v2's median_profile. No retraining: same checkpoint
+(checkpoints/anchor_res/best.pt, step 30000), guidance 1, same saved validation samples.
+
+Validation (200 cases, runs/samples_val_anchor_res.npz), mean lap-time error by alpha:
+  Qualifying: 0.0 0.543, 0.1 0.520, 0.2 0.502, 0.3 0.486, 0.4 0.473, 0.5 0.464, 0.6 0.457, 0.7 0.451, 0.8 0.452, 0.9 0.455, 1.0 0.461
+  Race:       0.0 0.693, 0.1 0.672, 0.2 0.658, 0.3 0.661, 0.4 0.673, 0.5 0.688, 0.6 0.705, 0.7 0.728, 0.8 0.751, 0.9 0.777, 1.0 0.803
+Chosen: Qualifying alpha 0.7, Race alpha 0.2 (data/splits/shrink.json).
+
+Shrink minus car_only on validation, lap-time error:
+  in sample (alpha chosen on these cases, optimistic): Qualifying -0.09 s [-0.16, -0.03], Race -0.04 s [-0.06, -0.01]
+  out of bag (alpha re-chosen on each bootstrap sample, scored on the cases left out):
+    Qualifying -0.08 s [-0.16, +0.02], Race -0.03 s [-0.07, +0.03]
+  Driver ablation (shrink w1 minus shrink w0): Qualifying -0.06 s [-0.10, -0.03], Race +0.01 s [-0.01, +0.02].
+Expected size of the gain: a few hundredths of a second in races, under a tenth in qualifying.
+The rule scales the model's whole change; it adds no driver information. In races the gain does
+not come from the driver label.
+
+Planned held-out use (each run reported, whatever the result):
+  - quarantine (the four driver-car pairs in 2026, used nowhere so far): the clean first look,
+    if the owner agrees to spend it;
+  - 2025 test, rescored from runs/samples_test_v2.npz: reported as post-hoc (run 4), since run 3's
+    results were seen before this rule was designed.
+Report: reports/model_eval_val_anchor_shrink.txt.
