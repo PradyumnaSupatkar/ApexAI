@@ -70,6 +70,7 @@ CHOSEN = os.path.join(ROOT, "data", "splits", "reduction.json")
 SHRINK = os.path.join(ROOT, "data", "splits", "shrink.json")
 ALPHAS = [round(0.1 * i, 1) for i in range(11)]
 KEYS = ["driver", "tag"]
+HELD_OUT = {"test": splits.TEST_PAIRS, "quarantine": splits.QUARANTINE_PAIRS}   # pair-based held-out splits
 
 
 # ---------------------------------------------------------------- cases
@@ -81,9 +82,9 @@ def build_cases(d: pd.DataFrame, split: str, n_val: int = 0, seed: int = 0) -> p
     """Target rows (copies of index rows) with 'target' (index label of the driver's representative
     lap), 'mate' (the teammate's representative lap, or -1) and 'mates' (teammate names)."""
     rows = []
-    if split == "test":
-        for drv, team, yr in splits.TEST_PAIRS:
-            tgt_all = d[(d["split"] == "test") & (d["driver"] == drv) & (d["team"] == team) & (d["year"] == yr)]
+    if split in HELD_OUT:
+        for drv, team, yr in HELD_OUT[split]:
+            tgt_all = d[(d["split"] == split) & (d["driver"] == drv) & (d["team"] == team) & (d["year"] == yr)]
             for _, tgt in tgt_all.groupby(["circuit", "session"]):
                 rows.append(baselines.representative(tgt, tgt["session"].iloc[0]))
         pool = d[d["split"] != "quarantine"]
@@ -246,7 +247,7 @@ def score(pred: np.ndarray, true: np.ndarray, L: float, bands) -> dict:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt", default=os.path.join(ROOT, "checkpoints", "dit", "best.pt"))
-    ap.add_argument("--split", default="test", choices=["test", "val"])
+    ap.add_argument("--split", default="test", choices=["test", "quarantine", "val"])
     ap.add_argument("--n-val", type=int, default=200, help="validation cases (random subset; 0 = all)")
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--guidance", type=float, nargs="+", default=[1.0])
@@ -286,7 +287,7 @@ def main():
     judge, jck = load_judge(dev)
     cands = [[r["driver"]] + r["mates"] for _, r in cs.iterrows()]
     jargs = (list(cs["tag"]), list(cs["circuit"]))
-    calib = a.split == "test"
+    calib = a.split in HELD_OUT   # quarantine: the 2025 per-pair calibration (same drivers)
     unknown = {f: int((vocabs[f].encode(cs[f]) == 0).sum()) for f in data.COND_FIELDS}
     K = a.samples
     chosen = load_chosen() if "chosen" in a.rules else None
@@ -388,8 +389,9 @@ def paired(r: pd.DataFrame, model: str, ref: str, groups: list[tuple[str, pd.Ser
 
 
 def groups_for(r: pd.DataFrame, split: str) -> list[tuple[str, pd.Series]]:
-    if split == "test":
-        g = [(p[0], r["driver"] == p[0]) for p in splits.TEST_PAIRS]
+    if split in HELD_OUT:
+        g = [(p[0], r["driver"] == p[0]) for p in HELD_OUT[split]] + \
+            [(s, r["session"] == s) for s in ("Qualifying", "Race")]
     else:
         g = [(s, r["session"] == s) for s in ("Qualifying", "Race")]
     return g + [("all", pd.Series(True, index=r.index))]
@@ -417,12 +419,12 @@ def signed_block(r: pd.DataFrame, methods: list[str]) -> str:
 
 def summary(res, a, ck, unknown, n_cases, secs) -> str:
     out = io.StringIO()
-    out.write(f"Ghost laps on {'the held-out 2025 transfers' if a.split == 'test' else 'validation sessions'} vs. baselines\n")
+    out.write(f"Ghost laps on {dict(test='the held-out 2025 transfers', quarantine='the quarantine set (the four pairs in 2026)').get(a.split, 'validation sessions')} vs. baselines\n")
     out.write(f"checkpoint {a.ckpt} (step {ck['step']}), {a.samples} samples per case, {a.steps} DDIM steps; "
               f"reduction rules {a.rules}; {n_cases} cases; {secs / 60:.1f} min\n")
     if a.load_samples:
         out.write(f"samples loaded from {a.load_samples}\n")
-    if a.split == "test" and any(unknown.values()):
+    if a.split in HELD_OUT and any(unknown.values()):
         out.write(f"conditions unknown to the model (encoded as UNK): {unknown}\n")
     out.write("Intervals: 95% bootstrap over cases (10,000 resamples); cases of one driver are correlated, so the\n"
               "intervals are somewhat optimistic.\n\n")
@@ -449,7 +451,7 @@ def summary(res, a, ck, unknown, n_cases, secs) -> str:
               "a stronger baseline that uses the target lap's place in the session)\n"
               + paired(r, primary, "car_only_nearest", groups_for(r, a.split)) + "\n\n")
     out.write("Style: within-car judge, mean P(driver) between the driver and the teammate"
-              + (" (calibrated per test pair)" if a.split == "test" else " (uncalibrated)") + ".\n"
+              + (" (calibrated per test pair)" if a.split in HELD_OUT else " (uncalibrated)") + ".\n"
               "Read the model against the two real-lap columns.\n")
     out.write(judge_block(r, models, a.split) + "\n\n")
 

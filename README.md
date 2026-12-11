@@ -70,7 +70,7 @@ track. The model sees 7 channels: speed, throttle, brake, gear, rpm, drs, latera
 | train | 67,671 | 156 | everything else |
 | validation | 10,989 | 24 | whole sessions, so no session is split between train and validation |
 | test | 4,493 | 46 | every lap of the four held-out transfers in their 2025 car |
-| quarantine | 3,626 | 45 | the same driver-car pairs in 2026, used nowhere |
+| quarantine | 3,626 | 45 | the same driver-car pairs in 2026; used once, for run 5 (now spent) |
 
 A check asserts that no test driver-car pair appears in train. The 2026 seasons of the test
 pairs are quarantined because they are the same driver in the same car one year later.
@@ -315,6 +315,51 @@ combinations, which is the transfer the research question is about. The validati
 also the best of 32 settings, so it is optimistic. Validation was right to rank v2 above v1 (the
 test gap fell from +0.36 s to +0.16 s) and wrong about where it would land.
 
+### Shrink rule and the quarantine run (runs 4 and 5, 11 Dec 2026)
+
+**Why.** On test, v2's change to the teammate's lap pointed the right way but overshot: its
+predicted lap-time change correlated with the real one, but with too much spread and a fast bias.
+The shrink rule keeps only part of the change: teammate lap + alpha × (median of 16 samples −
+teammate lap). alpha 0 is car_only, alpha 1 is v2 as tested. No retraining.
+
+**Selection.** alpha chosen on validation only: 0.7 in qualifying, 0.2 in races
+(`reports/selection_shrink.txt`). On validation it beat car_only by 0.09 s in qualifying and
+0.04 s in races; with alpha re-chosen out of bag, −0.08 s [−0.16, +0.02] and −0.03 s
+[−0.07, +0.03]. The rule was designed after run 3's results were seen, so the 2025 test rescored
+with it (run 4) is after-the-fact. The clean check is run 5 on the quarantine set. Primary
+result, extra comparisons and wording ("beats" only if the CI is entirely below 0, "matches" if
+it contains 0, "loses" if it is entirely above 0) were committed before either run. Before run 5,
+a 6-case smoke test with a 4-step sampler checked that the quarantine split ran; its numbers were
+not used for anything.
+
+**What the quarantine set tests.** 2026 is each driver's second season with the team (Sauber
+became Audi), and 2026 brings new car rules. So run 5 tests driver-car pairs the model never saw,
+one year after the move, not first-season transfers. No fitted part (normalisation, vocabularies,
+bands, judge, alphas) used any 2026 lap of these pairs; the check is in the selection file.
+
+| Lap-time error, minus car_only (s) | Run 4: 2025 test (after-the-fact) | Run 5: quarantine 2026 |
+|---|---|---|
+| **shrink**, qualifying | +0.04 [−0.02, 0.10] | +0.08 [−0.01, 0.16] |
+| **shrink**, races | −0.02 [−0.06, 0.02] | −0.01 [−0.08, 0.05] |
+| **shrink**, all | **+0.01 [−0.03, 0.05]**, wins 43% | **+0.03 [−0.02, 0.09]**, wins 42% |
+| raw v2 (alpha 1), all | +0.16 [0.08, 0.24] | +0.30 [0.20, 0.40] |
+| shrink without the driver label, all | −0.02 [−0.06, 0.02] | −0.00 [−0.06, 0.05] |
+| driver ablation (shrink minus shrink without the label) | +0.03 [0.01, 0.05] | +0.04 [0.01, 0.06] |
+| shrink minus car_only_nearest, all | −0.02 [−0.11, 0.06] | −0.06 [−0.17, 0.04] |
+| shrink minus car_only_mean, all | −0.03 [−0.08, 0.03] | −0.06 [−0.12, 0.01] |
+
+Lap-time error on the quarantine set: car_only 0.49 s, shrink 0.53 s, raw v2 0.79 s. Signed bias
+(generated minus real): raw v2 −0.20 s in qualifying and −0.42 s in races, shrink −0.17 s and
+−0.05 s, car_only +0.06 s and +0.10 s.
+
+**Reading.** By the wording rule, the shrink rule **matches car_only** in both runs, in qualifying,
+races and overall. Raw v2 **loses** again, by more on the 2026 laps (+0.30 s). The driver-label
+ablation **loses** in both runs: the label makes the lap slightly worse (+0.03 s, +0.04 s). So the
+shrink rule closes the gap by pulling the lap back towards the teammate's, not by adding driver
+information. Braking points: shrink minus car_only −0.1 m [−2.6, 2.6], it matches. The judge on
+2026 (with the 2025 calibration, so only the order is meaningful): the driver's real laps 0.53,
+shrink 0.46, the teammate's laps 0.41.
+
 **All test runs so far** (lap-time error of the model minus car_only, paired; every run is reported):
 
 | Run | Model | Settings | Cases | Model − car_only (s) | Model wins |
@@ -323,13 +368,17 @@ test gap fell from +0.36 s to +0.16 s) and wrong about where it would land.
 | 1b | v1 | guidance 2 and 3 in the same run, as a sensitivity check | 172 | worse: model error 1.00 s and 1.10 s | – |
 | 2 | v1 | the rule chosen on validation (the same rule as run 1) | 174 | +0.37 [0.26, 0.48] | 31% |
 | 3 | v2, 30k steps | guidance 1, median of 16, chosen on validation | 174 | **+0.16 [0.08, 0.24]** | **35%** |
+| 4 | v2, shrink rule | alpha 0.7 / 0.2 chosen on validation; 2025 test rescored from run 3's samples, **after-the-fact** | 174 | +0.01 [−0.03, 0.05] | 43% |
+| 5 | v2, shrink rule | the same settings; quarantine (the four pairs in 2026), sampled once | 162 | **+0.03 [−0.02, 0.09]** | **42%** |
 
 **Conclusion.** Giving the model the teammate's real lap from the same session took it from far
 behind the strongest baseline to 0.16 s behind it, but not past it. Over these four transfers the
 model does not separate the driver from the car well enough to predict a new driver's lap better
 than his teammate's lap does: the driver label helps one pair of four, the judge rates the laps
 less like the driver than the teammate's own laps, and the corner-level gains are explained by
-averaging. Modelling stops here (no v3); see Honest limits.
+averaging. The shrink rule (runs 4 and 5) brings the model level with car_only, but the driver
+label still adds nothing. The next phase splits the problem: pace from decades of teammate
+comparisons in lap-time data, style from telemetry.
 
 ### 3D viewer
 
@@ -365,7 +414,8 @@ it from a test run; serve `docs/` over http to view it locally. Laid out for des
   on test). A validation set of held-out driver-car pairs would have been a better guide, and
   there are too few real transfers to build one.
 - The model's test laps are biased fast (−0.27 s in qualifying, −0.42 s in races) even without
-  the driver label. The cause was not investigated: modelling stopped at v2 by decision.
+  the driver label, and again on the 2026 quarantine laps (−0.20 s, −0.42 s). The shrink rule
+  removes most of the race bias by scaling the model's change down; it does not explain it.
 
 ### Licensing
 
@@ -428,6 +478,14 @@ Model v2, as reported (selection on validation, then one test run, figures and t
 .venv\Scripts\python build_showcase.py --samples runs/samples_test_v2.npz --detail reports/model_eval_test_v2_detail.csv --rule median_profile
 ```
 
+Shrink rule (alpha on validation from the saved samples, then runs 4 and 5):
+
+```powershell
+.venv\Scripts\python evaluate.py --split val --n-val 200 --ckpt checkpoints/anchor_res/best.pt --guidance 1 0 --rules shrink median_profile --select-shrink --load-samples runs/samples_val_anchor_res.npz --tag _val_anchor_shrink
+.venv\Scripts\python evaluate.py --split test --ckpt checkpoints/anchor_res/best.pt --guidance 1 0 --rules shrink median_profile --load-samples runs/samples_test_v2.npz --tag _test_v2_shrink
+.venv\Scripts\python evaluate.py --split quarantine --ckpt checkpoints/anchor_res/best.pt --guidance 1 0 --rules shrink median_profile --device cuda --tag _quarantine_v2_shrink --save-samples runs/samples_quarantine_v2.npz
+```
+
 ### Status
 
 | Step | State |
@@ -437,5 +495,6 @@ Model v2, as reported (selection on validation, then one test run, figures and t
 | Model v1 (labels only), trained and tested | done: +0.36 s behind car_only |
 | Model v2 (session anchor), v2b (+ reference metadata), selection on validation | done: v2 kept |
 | Model v2 tested once | done: +0.16 s behind car_only; no driver effect on test |
+| Shrink rule (alpha from validation); run 4 (test, after-the-fact), run 5 (quarantine) | done: matches car_only in both; the driver label adds nothing; quarantine spent |
 | 3D viewer, showcase site, figures, demo-video script | done |
-| Further models | stopped by decision after v2 |
+| Driver vs car from historical lap times (phases A-D) | in progress |
