@@ -485,6 +485,50 @@ and the network test above shows how little they add when predicting a new pairi
 estimates, not verdicts. The teammate graph is one connected component for 1996–2009, and for
 1996–2026 apart from one isolated pair (`reports/network_final.txt`).
 
+### Phase C: pace from the network, shape from the ghost-lap model (12 Dec 2026)
+
+**Idea.** v2 draws a lap's shape well but gets its pace wrong on transfers. The teammate network
+predicts pace but has no shape. Phase C combines the two:
+- **netscale:** v2's lap, with its speed trace scaled by one factor so that its lap time equals
+  the network's prediction (the teammate's time × exp(predicted gap)).
+- **net_mate:** the teammate's lap re-timed the same way. It has the same pace and the
+  teammate's shape, so netscale minus net_mate isolates the shape.
+
+**Setup.**
+- The v2 recipe was retrained without two new held-out sets (`splits.py`): **valc**, 6 moves from
+  2023/2025, for development, and **test2026**, 5 pairs of 2026 moves, run once.
+- The style judge was retrained the same way.
+- Everything was fixed in `reports/selection_phase_c.txt` before sampling. The valc outcome was
+  recorded there before the test run.
+
+| netscale minus car_only (95% CI) | lap time (s) | braking point (m) | apex speed (km/h) |
+|---|---|---|---|
+| valc (development, 205 cases) | −0.11 [−0.14, −0.07] beats | −4.0 [−6.9, −1.1] beats | −0.39 [−0.60, −0.19] beats |
+| **test2026 (once, 133 cases)** | **−0.00 [−0.07, +0.07] matches** | **−6.1 [−9.4, −3.1] beats** | **+0.37 [+0.14, +0.60] loses** |
+| test2026, against car_only_mean (the averaging control) | −0.13 [−0.24, −0.02] | −2.5 [−5.6, +0.4] | −0.32 [−1.18, +0.33] |
+| test2026, against the raw model (model_w1) | −0.88 [−1.08, −0.67] | −4.3 [−7.2, −1.5] | −1.68 [−1.99, −1.39] |
+
+**Reading.**
+- **Pace.** Re-timing with the network removes the generative model's pace error: 0.88 s better
+  lap-time error than the raw model on 2026. It brings the model to car_only's level, not below
+  it. That fits phase B: the network matches "equal pace" on new pairings. On valc it beat
+  car_only, mostly through one large teammate gap (Tsunoda vs Verstappen, 2025); in 2026 the
+  gaps were small.
+- **Shape.** On braking points, netscale beats the teammate's real lap in both sets. But against
+  car_only_mean, an average of the teammate's own laps, the gain is within the interval. That is
+  consistent with averaging rather than driver-specific braking. Apex speeds are slightly worse
+  than car_only on 2026.
+- **Style.** The within-car judge gives netscale 0.52 [0.45, 0.59] on 2026, against 0.46 for the
+  teammate's real lap and 0.61 for the driver's real lap. There is no clear sign of the driver's
+  own style.
+
+**Conclusion of v3.** Over 30 years of teammate data and two generative attempts, a driver's
+pace with a new team is predicted about as well by "as fast as the new teammate" as by any model
+here. The new-team penalty is real but small (about 0.1 s at the first race, gone after about 4).
+The best ghost lap combines the network's pace with the model's shape. It matches the teammate's
+lap on time and beats it on braking points, but that braking gain is consistent with averaging,
+not demonstrably the driver's own braking.
+
 ### 3D viewer
 
 `viewer/` is a static three.js page: the track built from real x/y/z, up to four laps racing as
@@ -610,3 +654,4 @@ Shrink rule (alpha on validation from the saved samples, then runs 4 and 5):
 | 3D viewer, showcase site, figures, demo-video script | done |
 | Phase A: historical data (Jolpica), tables, ID map | done |
 | Phase B: teammate-network pace model, rolling backtest | done: matches zero-gap on test (qualifying and race); penalty +0.125% at the first race |
+| Phase C: network pace + model shape (netscale) | done: test2026 matches car_only on lap time, beats it on braking (not beyond averaging), loses on apex speed |

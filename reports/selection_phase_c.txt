@@ -42,3 +42,7 @@ before the test2026 run; nothing changed after it:
   corner gains are not distinguishable from averaging (-1.05 m [-4.19, 2.05]; -0.08 km/h
   [-0.34, 0.15]); the lap-time gain remains (-0.13 s [-0.19, -0.07]).
 test2026 next, once, settings as above.
+
+Outcome on test2026 (run once, reports/model_eval_test2026_c.txt): netscale minus car_only: lap time
+-0.00 s [-0.07, +0.07] matches; braking point -6.1 m [-9.4, -3.1] beats; apex speed +0.37 km/h
+[+0.14, +0.60] loses. Against car_only_mean: -0.13 s, -2.5 m [-5.6, +0.4], -0.32 km/h [-1.18, +0.33].
