@@ -1,0 +1,69 @@
+Ghost laps on the held-out 2025 transfers vs. baselines
+checkpoint checkpoints/dit/best.pt (step 59000), 16 samples per case, 50 DDIM steps; reduction rules ['chosen']; 181 cases; 2.9 min
+Intervals: 95% bootstrap over cases (10,000 resamples); cases of one driver are correlated, so the
+intervals are somewhat optimistic.
+
+MAIN RESULT: model_w1 minus car_only (the teammate's lap in the same car and session), same cases.
+Negative = the model is closer to the driver's real lap; 'wins' = share of cases where it is.
+       cases           lap time error (s)         braking point error (m)        apex speed error (km/h)
+group                                                                                                   
+HAM       45  0.35 [0.16, 0.57], wins 29%    5.99 [0.43, 11.80], wins 36%    1.59 [0.84, 2.47], wins 22%
+SAI       44  0.34 [0.14, 0.52], wins 30%   -1.06 [-4.94, 2.72], wins 52%    0.87 [0.27, 1.51], wins 34%
+OCO       45  0.33 [0.07, 0.60], wins 42%  -8.65 [-22.89, 1.24], wins 56%  -0.82 [-4.76, 1.44], wins 38%
+HUL       40  0.47 [0.27, 0.69], wins 22%   -0.46 [-6.56, 5.08], wins 42%    1.25 [0.72, 1.81], wins 30%
+all      174  0.37 [0.26, 0.48], wins 31%   -1.06 [-5.35, 2.52], wins 47%   0.71 [-0.40, 1.43], wins 31%
+
+Signed lap-time error, generated (or baseline) minus real: mean (bias) and std (spread), seconds
+                     mean   std  count
+method   session                      
+car_only Qualifying -0.08  0.52     85
+         Race       -0.03  0.81     89
+model_w1 Qualifying -0.53  0.82     85
+         Race        0.11  1.25     89
+
+Style: within-car judge, mean P(driver) between the driver and the teammate (calibrated per test pair).
+Read the model against the two real-lap columns.
+      real lap of the driver teammate's real lap           model_w1
+group                                                              
+HAM        0.74 [0.64, 0.84]   0.59 [0.49, 0.69]  0.60 [0.55, 0.66]
+SAI        0.82 [0.72, 0.90]   0.64 [0.54, 0.74]  0.75 [0.68, 0.81]
+OCO        0.92 [0.84, 0.98]   0.59 [0.47, 0.71]  0.68 [0.62, 0.74]
+HUL        0.47 [0.38, 0.57]   0.62 [0.52, 0.71]  0.48 [0.42, 0.53]
+all        0.74 [0.69, 0.79]   0.61 [0.56, 0.66]  0.63 [0.60, 0.66]
+
+All sessions, headline (mean [95% CI] over 174 cases)
+             lap time error (s) braking point error (m) apex speed error (km/h)
+method                                                                         
+nearest_real  1.27 [1.10, 1.45]    23.84 [20.67, 27.44]       5.21 [4.72, 5.76]
+car_only      0.50 [0.44, 0.58]    24.99 [21.26, 29.37]       4.32 [3.68, 5.39]
+blend         0.67 [0.57, 0.76]    24.18 [19.90, 29.36]       4.15 [3.47, 5.04]
+same_driver   0.21 [0.17, 0.27]    21.19 [18.48, 24.26]       3.21 [2.80, 3.85]
+model_w1      0.87 [0.77, 0.98]    23.93 [21.27, 27.08]       5.03 [4.68, 5.41]
+
+Qualifying, headline (mean [95% CI] over 85 cases)
+             lap time error (s) braking point error (m) apex speed error (km/h)
+method                                                                         
+nearest_real  1.00 [0.78, 1.24]    19.67 [16.07, 24.28]       4.73 [4.25, 5.24]
+car_only      0.40 [0.33, 0.47]    20.94 [16.79, 26.08]       3.42 [3.16, 3.69]
+blend         0.54 [0.44, 0.66]    18.91 [14.49, 24.68]       3.26 [2.85, 3.88]
+same_driver   0.22 [0.18, 0.26]    21.10 [16.81, 26.51]       3.30 [2.63, 4.48]
+model_w1      0.80 [0.69, 0.92]    23.63 [19.56, 28.60]       5.15 [4.71, 5.63]
+
+Race, headline (mean [95% CI] over 89 cases)
+             lap time error (s) braking point error (m) apex speed error (km/h)
+method                                                                         
+nearest_real  1.53 [1.28, 1.78]    27.72 [22.92, 33.14]       5.66 [4.84, 6.58]
+car_only      0.61 [0.50, 0.72]    28.86 [23.01, 36.32]       5.18 [3.99, 7.27]
+blend         0.78 [0.64, 0.94]    29.09 [22.20, 37.97]       4.97 [3.78, 6.58]
+same_driver   0.21 [0.13, 0.31]    21.27 [18.14, 24.74]       3.13 [2.78, 3.51]
+model_w1      0.94 [0.78, 1.12]    24.21 [20.77, 28.04]       4.92 [4.41, 5.50]
+
+All sessions, secondary metrics (mean over cases)
+              lap_time_pct  braking_point_med_m  apex_speed_med_kmh  rmse_speed  rmse_throttle  rmse_brake  rmse_lateral  realism
+method                                                                                                                           
+nearest_real          1.45                14.79                4.40        9.38          12.90       18.66          0.37     0.99
+car_only              0.59                15.43                3.77        8.45          12.57       18.54          0.41     0.99
+blend                 0.77                13.57                3.62        7.52          10.78       16.05          0.34     0.99
+same_driver           0.26                12.95                2.74        7.19          11.20       17.29          0.38     0.99
+model_w1              1.02                13.58                4.35        8.20          12.24       18.05          0.39     0.99
+
