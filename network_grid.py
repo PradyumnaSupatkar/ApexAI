@@ -44,9 +44,22 @@ def grid() -> list[N.Config]:
     return out
 
 
+def grid_amend1() -> list[N.Config]:
+    out = []
+    for tau, s0, fsd, pen, rw in itertools.product([0.05, 0.1], [0.1, 0.15, 0.25], [0.0, 0.3],
+                                                    ["none", "exp4", "exp12"], [0.0, 0.5, 1.0]):
+        penalty, h = (("exp", float(pen[3:])) if pen.startswith("exp") else (pen, 6.0))
+        out.append(N.Config(nu=4.0, outliers="keep", tau=tau, sigma0=s0, fit_sd=fsd, penalty=penalty, half_life=h,
+                            experience=0.0, wet="drop", fuel_era="keep", race_weight=rw))
+    return out
+
+
+GRIDS = {"main": (grid, "grid_dev.csv", "network_dev.txt"), "amend1": (grid_amend1, "grid_dev_amend1.csv", "network_dev_amend1.txt")}
+
+
 def complexity(c: N.Config) -> tuple:
     """Simpler first: fewer terms, then more shrinkage (smaller sigma0, smaller tau)."""
-    terms = (c.penalty != "none") + (c.experience > 0) + (c.fit_sd > 0) + (c.nu > 0)
+    terms = (c.penalty != "none") + (c.experience > 0) + (c.fit_sd > 0) + (c.nu > 0) + (c.race_weight > 0)
     return (terms, c.sigma0, c.tau, c.fit_sd)
 
 
@@ -93,9 +106,14 @@ def select(r: pd.DataFrame, cfgs: dict) -> str:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, default=15)
-    ap.add_argument("--reuse", action="store_true", help="score an existing grid_dev.csv")
+    ap.add_argument("--reuse", action="store_true", help="score an existing grid csv")
+    ap.add_argument("--grid", default="main", choices=list(GRIDS))
     a = ap.parse_args()
-    cfgs = {c.tag(): c for c in grid()}
+    gfn, out_csv, rep_name = GRIDS[a.grid]
+    global OUT, REPORT
+    OUT = os.path.join(ROOT, "data", "history", out_csv)
+    REPORT = os.path.join(ROOT, "reports", rep_name)
+    cfgs = {c.tag(): c for c in gfn()}
     t0 = time.time()
     if not a.reuse:
         from multiprocessing import Pool

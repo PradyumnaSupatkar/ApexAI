@@ -1,0 +1,41 @@
+Phase B, development era (1997-2009): grid of the pre-registered settings (reports/selection_network.txt)
+108 settings, 45 units each; 2.2 min
+
+zero-gap MAE 0.390; network MAE over settings: best 0.363, median 0.386, worst 0.455
+best 15 settings:
+tag
+nu4_tau0.05_s00.1_exp4_exp0_fit0_race1_wetdrop_fuelkeep_outkeep        0.3627
+nu4_tau0.05_s00.15_exp4_exp0_fit0.3_race1_wetdrop_fuelkeep_outkeep     0.3629
+nu4_tau0.05_s00.15_exp12_exp0_fit0.3_race1_wetdrop_fuelkeep_outkeep    0.3635
+nu4_tau0.05_s00.1_exp4_exp0_fit0_wetdrop_fuelkeep_outkeep              0.3642
+nu4_tau0.05_s00.1_exp12_exp0_fit0_race1_wetdrop_fuelkeep_outkeep       0.3672
+nu4_tau0.05_s00.1_exp4_exp0_fit0_race0.5_wetdrop_fuelkeep_outkeep      0.3681
+nu4_tau0.05_s00.25_exp12_exp0_fit0.3_race1_wetdrop_fuelkeep_outkeep    0.3681
+nu4_tau0.05_s00.1_exp4_exp0_fit0.3_race1_wetdrop_fuelkeep_outkeep      0.3689
+nu4_tau0.05_s00.1_exp4_exp0_fit0.3_race0.5_wetdrop_fuelkeep_outkeep    0.3695
+nu4_tau0.05_s00.1_exp12_exp0_fit0_wetdrop_fuelkeep_outkeep             0.3702
+nu4_tau0.05_s00.15_exp4_exp0_fit0_wetdrop_fuelkeep_outkeep             0.3704
+nu4_tau0.05_s00.15_none_exp0_fit0.3_race1_wetdrop_fuelkeep_outkeep     0.3706
+nu4_tau0.05_s00.25_exp4_exp0_fit0.3_race1_wetdrop_fuelkeep_outkeep     0.3707
+nu4_tau0.05_s00.1_exp12_exp0_fit0.3_race1_wetdrop_fuelkeep_outkeep     0.3710
+nu4_tau0.05_s00.15_exp4_exp0_fit0.3_wetdrop_fuelkeep_outkeep           0.3712
+
+CHOSEN: nu4_tau0.05_s00.1_exp4_exp0_fit0_wetdrop_fuelkeep_outkeep
+{'nu': 4.0, 'tau': 0.05, 'penalty': 'exp', 'half_life': 4.0, 'wet': 'drop', 'fuel_era': 'keep', 'outliers': 'keep', 'sigma0': 0.1, 'experience': 0.0, 'fit_sd': 0.0, 'race_weight': 0.0}
+
+chosen setting, in-sample (optimistic): units 45, network MAE 0.364, zero 0.390
+  network minus zero -0.025 [-0.105, +0.054], closer in 51% -> matches zero; 80% interval coverage 76%
+
+nested leave-one-season-out (stop rule): units 45, network MAE 0.417, zero 0.390
+  network minus zero +0.028 [-0.047, +0.103], closer in 49% -> matches zero; 80% interval coverage 80%
+
+nested picks per season: 1997: nu4_tau0.05_s00.15_none_exp0_fit0.3_race1_wetdrop_fuelkeep_outkeep, 1998: nu4_tau0.05_s00.15_exp12_exp0_fit0.3_race1_wetdrop_fuelkeep_outkeep, 1999: nu4_tau0.05_s00.1_exp4_exp0_fit0_race1_wetdrop_fuelkeep_outkeep, 2000: nu4_tau0.05_s00.1_exp4_exp0_fit0_wetdrop_fuelkeep_outkeep, 2003: nu4_tau0.05_s00.1_exp4_exp0_fit0_race1_wetdrop_fuelkeep_outkeep, 2004: nu4_tau0.05_s00.1_none_exp0_fit0.3_race1_wetdrop_fuelkeep_outkeep, 2005: nu4_tau0.05_s00.1_exp4_exp0_fit0_wetdrop_fuelkeep_outkeep, 2006: nu4_tau0.05_s00.1_exp4_exp0_fit0_race1_wetdrop_fuelkeep_outkeep, 2007: nu4_tau0.05_s00.15_exp12_exp0_fit0.3_race1_wetdrop_fuelkeep_outkeep, 2008: nu4_tau0.05_s00.1_exp4_exp0_fit0_race1_wetdrop_fuelkeep_outkeep, 2009: nu4_tau0.05_s00.1_exp4_exp0_fit0_wetdrop_fuelkeep_outkeep
+  mean MAE by nu: 4.0 0.390
+  mean MAE by tau: 0.05 0.384, 0.1 0.397
+  mean MAE by sigma0: 0.1 0.381, 0.15 0.385, 0.25 0.404
+  mean MAE by fit_sd: 0.0 0.399, 0.3 0.381
+  mean MAE by penalty: exp 0.386, none 0.398
+  mean MAE by half_life: 4.0 0.384, 6.0 0.398, 12.0 0.388
+  mean MAE by experience: 0.0 0.390
+  mean MAE by wet: drop 0.390
+  mean MAE by fuel_era: keep 0.390

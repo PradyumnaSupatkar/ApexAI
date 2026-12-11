@@ -91,3 +91,9 @@ Decision rule: the test run uses the setting with the lowest in-sample developme
 procedure's); otherwise the original chosen setting
 (nu4_tau0.05_s00.15_exp4_exp0_fit0_wetdrop_fuelkeep_outkeep). After this, the test era
 (2010-2024) is run once with that setting. No further development changes.
+
+Amendment 1 outcome (reports/network_dev_amend1.txt): nested MAE 0.417 < 0.440, so the test run
+uses the amendment grid's choice: nu4_tau0.05_s00.1_exp4_exp0_fit0_wetdrop_fuelkeep_outkeep
+(Student-t nu 4, tau 0.05, sigma0 0.1, penalty exp h=4, no race pace, no offsets, wet sessions
+dropped). Development: in-sample network minus zero -0.025 [-0.105, +0.054]; nested +0.028
+[-0.047, +0.103]: matches zero. Test era 2010-2024 next, once.
