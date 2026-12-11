@@ -9,7 +9,7 @@ Unofficial project, not affiliated with Formula 1, the FIA or any team. F1 trade
 | Version | When | What |
 |---|---|---|
 | v1 | May 2026 | Telemetry analytics dashboard (Streamlit), Random Forest pace model, K-Means driver clustering. Code in `v1/`, last state at tag `v1`. |
-| v2 | December 2026 onwards | Generative ghost laps: a conditional generative model of whole laps. Work in progress, described below. |
+| v2 | December 2026 | Generative ghost laps: a conditional generative model of whole laps, tested on the 2025 driver transfers. Described below. |
 
 v1 is kept as it was. Its files were moved into `v1/` without changes, and its commit
 history is part of this repository's history.
@@ -223,7 +223,7 @@ never drove for the model, as judged by a within-car classifier, and it gets mos
 from the old car's pace to the new car's. It does not yet predict a held-out driver's laps more
 accurately than his new teammate's laps do.
 
-### Model v2: session anchor (written and tested; training pending)
+### Model v2: session anchor
 
 Why v1 loses to car_only, from the signed lap-time errors (generated minus real):
 
@@ -246,11 +246,90 @@ acts on the driver label only; the reference and the car are never dropped. Guid
 "the teammate's lap adjusted with no driver information", which tests directly whether the
 driver embedding moves the teammate's lap towards the driver's real lap.
 
-Status: code, tests and a small overfit check (samples 0.6 km/h from their targets and as far
-from the reference as the real target is, so the model does not just copy the reference,
-`reports/overfit_check_anchor.txt`). Every setting (reduction rule, residual or not, guidance)
-will be chosen on validation sessions, and each finished model touches the test set once; every
-test run will be reported here.
+Overfit check: on a handful of laps, samples land 0.6 km/h from their targets and as far from
+the reference as the real target is, so the model does not just copy the reference
+(`reports/overfit_check_anchor.txt`).
+
+Two variants were trained for 30,000 steps each (about 50–70 min on the RTX 3050 Laptop):
+
+- **v2**: the residual session anchor described above.
+- **v2b**: v2 plus where the target and the reference sit in the session (both lap numbers, their
+  gap, the reference's tyre age and compound), trained with references drawn from anywhere in the
+  session half the time. It was built for races, where the teammate's median lap often comes from
+  another phase of the race and errors grow with the gap for every method (car_only: 0.32 s when
+  the two laps are within 5 laps of each other, 1.07 s when more than 15 apart).
+
+**Selection, on validation only** (200 cases; `reports/selection_v2.txt`, written before the test
+run). v2b did not help races: v2b minus v2 was −0.008 s [−0.125, +0.107] on race lap time, better
+in 50% of race cases, and −0.01 s overall. So v2 was kept. Its best setting was guidance 1 with
+the pointwise median of 16 samples (lap-time error 0.629 s, car_only 0.617 s): a tie with
+car_only on validation, better in qualifying (−0.08 s), worse in races (+0.11 s).
+
+### Results, model v2 (test, 11 Dec 2026)
+
+One test run, with the settings fixed on validation: v2, guidance 1, median of 16 samples, 50
+DDIM steps. 174 cases (7 of the 181 have no teammate lap, so neither the model nor car_only can
+run). Full report: `reports/model_eval_test_v2.txt`.
+
+![Lap time: model vs the teammate in the same car](figures/lap_time_vs_baselines.png)
+
+**Lap time: v2 halves v1's gap but still loses to the teammate's lap.** Model minus baseline,
+paired, negative = model better:
+
+| Pair | vs car_only (s) | Model wins | vs car_only_nearest (s) | Driver-label ablation (s) |
+|---|---|---|---|---|
+| Hamilton, Ferrari | +0.21 [0.07, 0.36] | 33% | +0.30 [0.14, 0.48] | +0.13 [0.06, 0.20] |
+| Sainz, Williams | +0.21 [0.04, 0.40] | 32% | +0.13 [−0.10, 0.35] | +0.03 [−0.04, 0.10] |
+| Ocon, Haas | +0.01 [−0.19, 0.19] | 42% | −0.05 [−0.29, 0.16] | −0.14 [−0.25, −0.03] |
+| Hülkenberg, Sauber | +0.22 [0.09, 0.35] | 32% | +0.12 [−0.11, 0.32] | +0.13 [0.06, 0.20] |
+| all four (174 cases) | **+0.16 [0.08, 0.24]** | **35%** | +0.13 [0.02, 0.23] | **+0.03 [−0.01, 0.08]** |
+
+Lap-time error: model 0.67 s [0.59, 0.74], car_only 0.50 s, the driver in his old car 1.27 s,
+noise floor 0.22 s. The model's laps are too fast on average (−0.27 s in qualifying, −0.42 s in
+races), with or without the driver label; car_only has almost no bias (−0.08 s, −0.03 s).
+
+**The driver label does not help on test.** The ablation column is the same model with the
+driver label dropped (guidance 0). On validation, dropping it cost 0.06 s [0.02, 0.10]; on the
+held-out transfers it is +0.03 s [−0.01, 0.08] overall: it helps Ocon (−0.14 s), makes no
+difference for Sainz and hurts Hamilton and Hülkenberg (+0.13 s each).
+
+![Braking points vs the teammate's lap](figures/braking_points.png)
+
+**Braking points: no driver effect, and averaging explains the corner metrics.** Paired, minus
+car_only: the model −1.1 m [−4.0, 1.9] (closer in 64% of cases), the model without the driver
+label −1.2 m, and an average of 16 of the teammate's own laps −6.0 m. The averaged teammate lap
+beats the model by 4.9 m [1.5, 8.9]. On validation the model's −3.2 m [−5.7, −0.6] looked like a
+win; the same two controls showed then that half of it was averaging and none of it came from the
+driver label, and the test confirms it. At OpenF1's sample rate, a smoother lap scores better on
+corner metrics whoever drives it.
+
+**Style judge.** Mean calibrated P(test driver): the driver's real laps 0.74, the teammate's real
+laps 0.61, the model 0.49, the model without the driver label 0.44. The label moves the laps
+slightly towards the driver, but the generated laps look less like the driver than the teammate's
+own laps do (Ocon 0.24). v1 scored 0.63 here: the anchor buys lap time by staying close to the
+teammate's lap, and gives up style.
+
+**Why validation said "tie" and the test says "loss".** On validation the sessions are new, but
+every driver had driven that car in training sessions; only the test pairs are new driver-car
+combinations, which is the transfer the research question is about. The validation number is
+also the best of 32 settings, so it is optimistic. Validation was right to rank v2 above v1 (the
+test gap fell from +0.36 s to +0.16 s) and wrong about where it would land.
+
+**All test runs so far** (lap-time error of the model minus car_only, paired; every run is reported):
+
+| Run | Model | Settings | Cases | Model − car_only (s) | Model wins |
+|---|---|---|---|---|---|
+| 1 | v1, 60k steps | guidance 1 (fixed in advance), fastest of 16 (qualifying) / median (race) | 172 | +0.36 [0.25, 0.47] | 31% |
+| 1b | v1 | guidance 2 and 3 in the same run, as a sensitivity check | 172 | worse: model error 1.00 s and 1.10 s | – |
+| 2 | v1 | the rule chosen on validation (the same rule as run 1) | 174 | +0.37 [0.26, 0.48] | 31% |
+| 3 | v2, 30k steps | guidance 1, median of 16, chosen on validation | 174 | **+0.16 [0.08, 0.24]** | **35%** |
+
+**Conclusion.** Giving the model the teammate's real lap from the same session took it from far
+behind the strongest baseline to 0.16 s behind it, but not past it. Over these four transfers the
+model does not separate the driver from the car well enough to predict a new driver's lap better
+than his teammate's lap does: the driver label helps one pair of four, the judge rates the laps
+less like the driver than the teammate's own laps, and the corner-level gains are explained by
+averaging. Modelling stops here (no v3); see Honest limits.
 
 ### 3D viewer
 
@@ -259,6 +338,13 @@ ghosts, a leaderboard with gaps, and synced telemetry (speed, throttle, brake, g
 delta) with scrubbing. `export_viewer.py` writes the real laps; `evaluate.py --viewer` adds
 generated laps in the same format, placed on the reference line by their generated lateral
 offset. No F1 or team logos, colours or liveries. See `viewer/README.md`.
+
+**Showcase site** (`docs/`, for GitHub Pages): the same viewer in showcase mode, with 48 test
+cases (each pair at six circuits, qualifying and race) from the v2 test run. Each case races four
+laps: the driver's real lap, the teammate's real lap (car_only), the model's lap and the model
+without the driver label, plus a results panel with the per-pair numbers above. All lap times on
+the site are integrated from the speed trace, as in the evaluation. `build_showcase.py` rebuilds
+it from a test run; serve `docs/` over http to view it locally. Laid out for desktop browsers.
 
 ### Honest limits
 
@@ -274,6 +360,12 @@ offset. No F1 or team logos, colours or liveries. See `viewer/README.md`.
   laps (calibrated balanced accuracy 0.56–0.72, AUC 0.61–0.87), so it can support a style claim
   but not prove one. Corner-level metrics cannot separate drivers at this data resolution.
 - Lap times come from the speed profile over the integrated lap length, not from timing.
+- Validation sessions are new, but their driver-car pairs were seen in training; the test pairs
+  were not. Validation ranked the models correctly but overstated v2 (a tie there, a 0.16 s loss
+  on test). A validation set of held-out driver-car pairs would have been a better guide, and
+  there are too few real transfers to build one.
+- The model's test laps are biased fast (−0.27 s in qualifying, −0.42 s in races) even without
+  the driver label. The cause was not investigated: modelling stopped at v2 by decision.
 
 ### Licensing
 
@@ -304,7 +396,11 @@ Code and data are licensed separately.
 | `diffusion.py` | The conditional diffusion transformer, sampler, guidance |
 | `train.py` | Training with EMA, validation loss, checkpoints, resume, clean stop |
 | `overfit_check.py` | Smoke test on a handful of laps |
-| `evaluate.py` | Ghost laps for the test pairs, scored against the baselines |
+| `anchor.py` | Session anchor (v2): teammate reference laps, reference metadata (v2b) |
+| `evaluate.py` | Ghost laps for the test pairs or validation, scored against the baselines and controls |
+| `make_figures.py` | README figures from an evaluation's detail CSV → `figures/` |
+| `build_showcase.py`, `docs/` | Static showcase site for GitHub Pages |
+| `demo_script.md` | Script for a 1–2 minute demo video |
 | `export_viewer.py`, `viewer/` | 3D viewer and its data export |
 | `cpu_guard.py` | Keeps scripts on the CPU unless run with `--device cuda` |
 | `test_*.py` | CPU tests |
@@ -322,16 +418,24 @@ python -m venv --system-site-packages .venv
 .venv\Scripts\python evaluate.py --device cuda --ckpt checkpoints/dit/best.pt --guidance 1 2 3 --viewer
 ```
 
+Model v2, as reported (selection on validation, then one test run, figures and the showcase):
+
+```powershell
+.venv\Scripts\python train.py --anchor --residual --device cuda --steps 30000 --batch 128 --amp --every 1000 --out checkpoints/anchor_res
+.venv\Scripts\python evaluate.py --split val --n-val 200 --guidance 0 1 2 3 --rules mean_profile nearest_median median_profile fastest --device cuda --ckpt checkpoints/anchor_res/best.pt --tag _val_anchor_res
+.venv\Scripts\python evaluate.py --split test --guidance 1 0 --rules median_profile --device cuda --ckpt checkpoints/anchor_res/best.pt --tag _test_v2 --save-samples runs/samples_test_v2.npz --viewer
+.venv\Scripts\python make_figures.py --detail reports/model_eval_test_v2_detail.csv --method model_w1 --title "v2, test"
+.venv\Scripts\python build_showcase.py --samples runs/samples_test_v2.npz --detail reports/model_eval_test_v2_detail.csv --rule median_profile
+```
+
 ### Status
 
 | Step | State |
 |---|---|
 | Dataset, cleaning, splits | done |
-| Metrics with bootstrap intervals, baselines, within-car style judge | done |
-| Diffusion model, overfit test | done |
-| 3D viewer with real laps | done |
-| Diffusion training, first model | done (60k steps, about 2 h on an RTX 3050 Laptop) |
-| Ghost laps for the test pairs, scored against the baselines | done: style transfers partly; lap time does not yet beat car_only |
-| Reduction rule chosen on validation, v1 re-scored once on test | ready to run |
-| Model v2, session anchor (teammate reference lap, driver-only guidance) | written and tested; training next |
-| Driver style map in the viewer, write-up, demo video | later |
+| Metrics with bootstrap intervals, baselines, controls, within-car style judge | done |
+| Model v1 (labels only), trained and tested | done: +0.36 s behind car_only |
+| Model v2 (session anchor), v2b (+ reference metadata), selection on validation | done: v2 kept |
+| Model v2 tested once | done: +0.16 s behind car_only; no driver effect on test |
+| 3D viewer, showcase site, figures, demo-video script | done |
+| Further models | stopped by decision after v2 |

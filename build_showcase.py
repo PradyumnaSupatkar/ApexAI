@@ -125,12 +125,12 @@ def results(detail: pd.DataFrame, primary: str, ablation: str | None, names: dic
     f = lambda x, d, u: f"{x['mean']:+.{d}f}{u} [{x['lo']:+.{d}f}, {x['hi']:+.{d}f}]"  # noqa: E731
     note = ["Intervals: 95% bootstrap over cases; cases of one driver are correlated, so they are somewhat optimistic."]
     if avg:
-        note.append(f"Braking points: an average of 16 of the teammate's own laps closes most of the gap; the model "
-                    f"minus that average is {f(avg, 1, ' m')}, so the braking-point gain is largely an averaging "
-                    "effect, not driver style.")
+        note.append(f"Averaging control: the model's braking-point error minus that of an average of 16 of the "
+                    f"teammate's own laps is {f(avg, 1, ' m')}; at this data resolution a smoother, averaged lap "
+                    "gains on corner metrics without any driver information.")
     if abl:
-        note.append(f"Dropping the driver label from the same model changes lap-time error by {f(abl, 2, ' s')} "
-                    "(model with the driver minus without).")
+        note.append(f"Driver-label ablation: the model's lap-time error minus that of the same model with the driver "
+                    f"label dropped is {f(abl, 2, ' s')} (negative = the driver label helps).")
     return {"intro": "Each case is one driver at one circuit in one session type. The model's lap and the teammate's "
                      "real lap in the same car are both compared with the driver's real lap; negative numbers mean "
                      "the model is closer.",

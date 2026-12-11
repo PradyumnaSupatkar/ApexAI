@@ -1,0 +1,97 @@
+{
+ "intro": "Each case is one driver at one circuit in one session type. The model's lap and the teammate's real lap in the same car are both compared with the driver's real lap; negative numbers mean the model is closer.",
+ "groups": [
+  {
+   "name": "HAM \u2192 Ferrari (2025)",
+   "cases": 45,
+   "lap_time": {
+    "mean": 0.20843555555555554,
+    "lo": 0.0725607777777778,
+    "hi": 0.35989966666666656,
+    "wins": 0.3333333333333333,
+    "n": 45
+   },
+   "braking": {
+    "mean": 0.5281999999999993,
+    "lo": -4.5424748333333325,
+    "hi": 6.261446777777777,
+    "wins": 0.6,
+    "n": 45
+   }
+  },
+  {
+   "name": "SAI \u2192 Williams (2025)",
+   "cases": 44,
+   "lap_time": {
+    "mean": 0.2107522727272727,
+    "lo": 0.03588085227272729,
+    "hi": 0.40288738636363636,
+    "wins": 0.3181818181818182,
+    "n": 44
+   },
+   "braking": {
+    "mean": -2.1937090909090915,
+    "lo": -7.41891755681818,
+    "hi": 3.7660734090909083,
+    "wins": 0.6818181818181818,
+    "n": 44
+   }
+  },
+  {
+   "name": "OCO \u2192 Haas (2025)",
+   "cases": 45,
+   "lap_time": {
+    "mean": 0.012224444444444463,
+    "lo": -0.19037255555555554,
+    "hi": 0.1930015555555555,
+    "wins": 0.4222222222222222,
+    "n": 45
+   },
+   "braking": {
+    "mean": -1.3780755555555546,
+    "lo": -9.2796805,
+    "hi": 5.841009388888888,
+    "wins": 0.5777777777777777,
+    "n": 45
+   }
+  },
+  {
+   "name": "HUL \u2192 Kick Sauber (2025)",
+   "cases": 40,
+   "lap_time": {
+    "mean": 0.2222575,
+    "lo": 0.09212425000000002,
+    "hi": 0.352784125,
+    "wins": 0.325,
+    "n": 40
+   },
+   "braking": {
+    "mean": -1.2223824999999997,
+    "lo": -4.9111069375000005,
+    "hi": 3.0585356249999993,
+    "wins": 0.7,
+    "n": 40
+   }
+  },
+  {
+   "name": "All four pairs",
+   "cases": 174,
+   "lap_time": {
+    "mean": 0.16145459770114942,
+    "lo": 0.07796887931034484,
+    "hi": 0.2435915373563218,
+    "wins": 0.3505747126436782,
+    "n": 174
+   },
+   "braking": {
+    "mean": -1.0555339080459771,
+    "lo": -4.014175186781609,
+    "hi": 1.8804526580459757,
+    "wins": 0.6379310344827587,
+    "n": 174
+   }
+  }
+ ],
+ "note": "Intervals: 95% bootstrap over cases; cases of one driver are correlated, so they are somewhat optimistic. Averaging control: the model's braking-point error minus that of an average of 16 of the teammate's own laps is +4.9 m [+1.5, +8.9]; at this data resolution a smoother, averaged lap gains on corner metrics without any driver information. Driver-label ablation: the model's lap-time error minus that of the same model with the driver label dropped is +0.03 s [-0.01, +0.08] (negative = the driver label helps).",
+ "method": "model_w1"
+}

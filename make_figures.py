@@ -1,8 +1,9 @@
 """README figures from an evaluation run's detail CSV.
 
   figures/lap_time_vs_baselines.png   per pair: lap-time error of the model minus the teammate's lap
-                                      (car_only) and minus the teammate's lap nearest in lap number
-                                      (car_only_nearest), paired, 95% bootstrap intervals
+                                      (car_only), minus the teammate's lap nearest in lap number
+                                      (car_only_nearest) and minus the same model without the driver
+                                      label (the ablation), paired, 95% bootstrap intervals
   figures/braking_points.png          braking-point error minus the teammate's lap's, paired, 95%
                                       intervals: the average of 16 of the teammate's laps (an
                                       averaging control), the model without the driver label, the model
@@ -27,6 +28,7 @@ import splits  # noqa: E402
 ROOT = os.path.dirname(os.path.abspath(__file__))
 KEYS = ["driver", "tag"]
 # validated categorical slots 1-2 (dataviz reference palette, light mode); text in neutral inks
+AQUA = "#00b894"
 BLUE, ORANGE, GREY, INK, INK2, GRID = "#257de0", "#f47230", "#8a8a8a", "#191919", "#666666", "#e6e6e6"
 
 
@@ -56,14 +58,15 @@ def groups(r: pd.DataFrame, split: str) -> list[tuple[str, pd.Series]]:
     return g + [("All cases", pd.Series(True, index=r.index))]
 
 
-def lap_time_figure(r, method, split, title, out):
+def lap_time_figure(r, method, ablation, split, title, out):
     gs = groups(r, split)
     refs = [("car_only", "vs the teammate's lap (car_only)", BLUE, "o"),
-            ("car_only_nearest", "vs the teammate's lap nearest in lap number", ORANGE, "D")]
+            ("car_only_nearest", "vs the teammate's lap nearest in lap number", ORANGE, "D"),
+            (ablation, "vs the same model without the driver label", AQUA, "s")]
     refs = [x for x in refs if x[0] in set(r["method"])]
-    fig, ax = plt.subplots(figsize=(7.6, 0.62 * len(gs) + 1.5), dpi=150)
+    fig, ax = plt.subplots(figsize=(7.6, 0.75 * len(gs) + 1.7), dpi=150)
     style(ax)
-    off = np.linspace(-0.14, 0.14, len(refs)) if len(refs) > 1 else [0.0]
+    off = np.linspace(0.2, -0.2, len(refs)) if len(refs) > 1 else [0.0]
     for k, (ref, label, col, mk) in enumerate(refs):
         for i, (name, sel) in enumerate(gs):
             p = paired(r, method, ref, "lap_time_s", sel)
@@ -82,7 +85,7 @@ def lap_time_figure(r, method, split, title, out):
     ax.set_xlabel("lap-time error, model minus baseline (s); left of 0 = the model is closer",
                   color=INK2, fontsize=8.5)
     ax.set_title(f"Lap time: model vs the teammate in the same car ({title})", loc="left", color=INK, fontsize=11)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2, frameon=False, fontsize=8, labelcolor=INK2)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=1, frameon=False, fontsize=8, labelcolor=INK2)
     fig.tight_layout()
     fig.subplots_adjust(right=0.76)   # the value column
     fig.savefig(out, facecolor="white")
@@ -132,7 +135,7 @@ def main():
     os.makedirs(os.path.join(ROOT, "figures"), exist_ok=True)
     f1 = os.path.join(ROOT, "figures", f"lap_time_vs_baselines{a.suffix}.png")
     f2 = os.path.join(ROOT, "figures", f"braking_points{a.suffix}.png")
-    lap_time_figure(r, a.method, a.split, a.title, f1)
+    lap_time_figure(r, a.method, ablation, a.split, a.title, f1)
     braking_figure(r, a.method, ablation, a.split, a.title, f2)
     print(f1, f2, sep="\n")
 

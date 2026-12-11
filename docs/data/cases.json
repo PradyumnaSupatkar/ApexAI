@@ -1,0 +1,578 @@
+[
+{
+"pair": "HAM \u2192 Ferrari (2025)",
+"driver": "HAM",
+"circuit": "Austin",
+"session": "Qualifying",
+"file": "2025_Austin_Qualifying_HAM.json",
+"errors": {
+"model": 0.465,
+"car_only": 0.164,
+"no_driver": 0.461
+}
+},
+{
+"pair": "HAM \u2192 Ferrari (2025)",
+"driver": "HAM",
+"circuit": "Austin",
+"session": "Race",
+"file": "2025_Austin_Race_HAM.json",
+"errors": {
+"model": 0.219,
+"car_only": 0.621,
+"no_driver": 0.291
+}
+},
+{
+"pair": "HAM \u2192 Ferrari (2025)",
+"driver": "HAM",
+"circuit": "Hungaroring",
+"session": "Qualifying",
+"file": "2025_Hungaroring_Qualifying_HAM.json",
+"errors": {
+"model": 0.835,
+"car_only": 0.49,
+"no_driver": 0.42
+}
+},
+{
+"pair": "HAM \u2192 Ferrari (2025)",
+"driver": "HAM",
+"circuit": "Hungaroring",
+"session": "Race",
+"file": "2025_Hungaroring_Race_HAM.json",
+"errors": {
+"model": 1.539,
+"car_only": 1.325,
+"no_driver": 1.22
+}
+},
+{
+"pair": "HAM \u2192 Ferrari (2025)",
+"driver": "HAM",
+"circuit": "Melbourne",
+"session": "Qualifying",
+"file": "2025_Melbourne_Qualifying_HAM.json",
+"errors": {
+"model": 0.179,
+"car_only": 0.03,
+"no_driver": 0.043
+}
+},
+{
+"pair": "HAM \u2192 Ferrari (2025)",
+"driver": "HAM",
+"circuit": "Melbourne",
+"session": "Race",
+"file": "2025_Melbourne_Race_HAM.json",
+"errors": {
+"model": 2.423,
+"car_only": 0.631,
+"no_driver": 2.364
+}
+},
+{
+"pair": "HAM \u2192 Ferrari (2025)",
+"driver": "HAM",
+"circuit": "Miami",
+"session": "Qualifying",
+"file": "2025_Miami_Qualifying_HAM.json",
+"errors": {
+"model": 0.514,
+"car_only": 0.217,
+"no_driver": 0.015
+}
+},
+{
+"pair": "HAM \u2192 Ferrari (2025)",
+"driver": "HAM",
+"circuit": "Miami",
+"session": "Race",
+"file": "2025_Miami_Race_HAM.json",
+"errors": {
+"model": 0.174,
+"car_only": 0.206,
+"no_driver": 0.324
+}
+},
+{
+"pair": "HAM \u2192 Ferrari (2025)",
+"driver": "HAM",
+"circuit": "Montreal",
+"session": "Qualifying",
+"file": "2025_Montreal_Qualifying_HAM.json",
+"errors": {
+"model": 0.285,
+"car_only": 0.008,
+"no_driver": 0.412
+}
+},
+{
+"pair": "HAM \u2192 Ferrari (2025)",
+"driver": "HAM",
+"circuit": "Montreal",
+"session": "Race",
+"file": "2025_Montreal_Race_HAM.json",
+"errors": {
+"model": 0.759,
+"car_only": 0.579,
+"no_driver": 0.332
+}
+},
+{
+"pair": "HAM \u2192 Ferrari (2025)",
+"driver": "HAM",
+"circuit": "Shanghai",
+"session": "Qualifying",
+"file": "2025_Shanghai_Qualifying_HAM.json",
+"errors": {
+"model": 0.061,
+"car_only": 0.126,
+"no_driver": 0.122
+}
+},
+{
+"pair": "HAM \u2192 Ferrari (2025)",
+"driver": "HAM",
+"circuit": "Shanghai",
+"session": "Race",
+"file": "2025_Shanghai_Race_HAM.json",
+"errors": {
+"model": 0.295,
+"car_only": 0.311,
+"no_driver": 0.621
+}
+},
+{
+"pair": "SAI \u2192 Williams (2025)",
+"driver": "SAI",
+"circuit": "Austin",
+"session": "Qualifying",
+"file": "2025_Austin_Qualifying_SAI.json",
+"errors": {
+"model": 0.361,
+"car_only": 0.478,
+"no_driver": 0.182
+}
+},
+{
+"pair": "SAI \u2192 Williams (2025)",
+"driver": "SAI",
+"circuit": "Austin",
+"session": "Race",
+"file": "2025_Austin_Race_SAI.json",
+"errors": {
+"model": 1.773,
+"car_only": 1.31,
+"no_driver": 2.122
+}
+},
+{
+"pair": "SAI \u2192 Williams (2025)",
+"driver": "SAI",
+"circuit": "Hungaroring",
+"session": "Qualifying",
+"file": "2025_Hungaroring_Qualifying_SAI.json",
+"errors": {
+"model": 0.107,
+"car_only": 0.449,
+"no_driver": 0.433
+}
+},
+{
+"pair": "SAI \u2192 Williams (2025)",
+"driver": "SAI",
+"circuit": "Hungaroring",
+"session": "Race",
+"file": "2025_Hungaroring_Race_SAI.json",
+"errors": {
+"model": 0.991,
+"car_only": 0.26,
+"no_driver": 0.596
+}
+},
+{
+"pair": "SAI \u2192 Williams (2025)",
+"driver": "SAI",
+"circuit": "Miami",
+"session": "Qualifying",
+"file": "2025_Miami_Qualifying_SAI.json",
+"errors": {
+"model": 0.077,
+"car_only": 0.083,
+"no_driver": 0.193
+}
+},
+{
+"pair": "SAI \u2192 Williams (2025)",
+"driver": "SAI",
+"circuit": "Miami",
+"session": "Race",
+"file": "2025_Miami_Race_SAI.json",
+"errors": {
+"model": 0.871,
+"car_only": 0.112,
+"no_driver": 1.069
+}
+},
+{
+"pair": "SAI \u2192 Williams (2025)",
+"driver": "SAI",
+"circuit": "Montreal",
+"session": "Qualifying",
+"file": "2025_Montreal_Qualifying_SAI.json",
+"errors": {
+"model": 0.981,
+"car_only": 0.599,
+"no_driver": 0.783
+}
+},
+{
+"pair": "SAI \u2192 Williams (2025)",
+"driver": "SAI",
+"circuit": "Montreal",
+"session": "Race",
+"file": "2025_Montreal_Race_SAI.json",
+"errors": {
+"model": 0.767,
+"car_only": 0.361,
+"no_driver": 0.456
+}
+},
+{
+"pair": "SAI \u2192 Williams (2025)",
+"driver": "SAI",
+"circuit": "Shanghai",
+"session": "Qualifying",
+"file": "2025_Shanghai_Qualifying_SAI.json",
+"errors": {
+"model": 0.719,
+"car_only": 0.345,
+"no_driver": 0.614
+}
+},
+{
+"pair": "SAI \u2192 Williams (2025)",
+"driver": "SAI",
+"circuit": "Shanghai",
+"session": "Race",
+"file": "2025_Shanghai_Race_SAI.json",
+"errors": {
+"model": 0.64,
+"car_only": 0.673,
+"no_driver": 0.945
+}
+},
+{
+"pair": "SAI \u2192 Williams (2025)",
+"driver": "SAI",
+"circuit": "Yas Marina Circuit",
+"session": "Qualifying",
+"file": "2025_Yas-Marina-Circuit_Qualifying_SAI.json",
+"errors": {
+"model": 0.104,
+"car_only": 0.384,
+"no_driver": 0.318
+}
+},
+{
+"pair": "SAI \u2192 Williams (2025)",
+"driver": "SAI",
+"circuit": "Yas Marina Circuit",
+"session": "Race",
+"file": "2025_Yas-Marina-Circuit_Race_SAI.json",
+"errors": {
+"model": 1.013,
+"car_only": 0.003,
+"no_driver": 1.108
+}
+},
+{
+"pair": "OCO \u2192 Haas (2025)",
+"driver": "OCO",
+"circuit": "Austin",
+"session": "Qualifying",
+"file": "2025_Austin_Qualifying_OCO.json",
+"errors": {
+"model": 0.304,
+"car_only": 0.841,
+"no_driver": 0.496
+}
+},
+{
+"pair": "OCO \u2192 Haas (2025)",
+"driver": "OCO",
+"circuit": "Austin",
+"session": "Race",
+"file": "2025_Austin_Race_OCO.json",
+"errors": {
+"model": 0.611,
+"car_only": 0.308,
+"no_driver": 0.33
+}
+},
+{
+"pair": "OCO \u2192 Haas (2025)",
+"driver": "OCO",
+"circuit": "Hungaroring",
+"session": "Qualifying",
+"file": "2025_Hungaroring_Qualifying_OCO.json",
+"errors": {
+"model": 0.066,
+"car_only": 0.436,
+"no_driver": 0.065
+}
+},
+{
+"pair": "OCO \u2192 Haas (2025)",
+"driver": "OCO",
+"circuit": "Hungaroring",
+"session": "Race",
+"file": "2025_Hungaroring_Race_OCO.json",
+"errors": {
+"model": 0.826,
+"car_only": 0.487,
+"no_driver": 0.606
+}
+},
+{
+"pair": "OCO \u2192 Haas (2025)",
+"driver": "OCO",
+"circuit": "Miami",
+"session": "Qualifying",
+"file": "2025_Miami_Qualifying_OCO.json",
+"errors": {
+"model": 1.451,
+"car_only": 1.073,
+"no_driver": 1.403
+}
+},
+{
+"pair": "OCO \u2192 Haas (2025)",
+"driver": "OCO",
+"circuit": "Miami",
+"session": "Race",
+"file": "2025_Miami_Race_OCO.json",
+"errors": {
+"model": 1.166,
+"car_only": 1.715,
+"no_driver": 0.991
+}
+},
+{
+"pair": "OCO \u2192 Haas (2025)",
+"driver": "OCO",
+"circuit": "Montreal",
+"session": "Qualifying",
+"file": "2025_Montreal_Qualifying_OCO.json",
+"errors": {
+"model": 0.391,
+"car_only": 0.082,
+"no_driver": 0.397
+}
+},
+{
+"pair": "OCO \u2192 Haas (2025)",
+"driver": "OCO",
+"circuit": "Montreal",
+"session": "Race",
+"file": "2025_Montreal_Race_OCO.json",
+"errors": {
+"model": 0.475,
+"car_only": 0.067,
+"no_driver": 0.445
+}
+},
+{
+"pair": "OCO \u2192 Haas (2025)",
+"driver": "OCO",
+"circuit": "Shanghai",
+"session": "Qualifying",
+"file": "2025_Shanghai_Qualifying_OCO.json",
+"errors": {
+"model": 0.689,
+"car_only": 0.588,
+"no_driver": 0.371
+}
+},
+{
+"pair": "OCO \u2192 Haas (2025)",
+"driver": "OCO",
+"circuit": "Shanghai",
+"session": "Race",
+"file": "2025_Shanghai_Race_OCO.json",
+"errors": {
+"model": 0.087,
+"car_only": 0.277,
+"no_driver": 0.273
+}
+},
+{
+"pair": "OCO \u2192 Haas (2025)",
+"driver": "OCO",
+"circuit": "Yas Marina Circuit",
+"session": "Qualifying",
+"file": "2025_Yas-Marina-Circuit_Qualifying_OCO.json",
+"errors": {
+"model": 0.561,
+"car_only": 0.119,
+"no_driver": 0.541
+}
+},
+{
+"pair": "OCO \u2192 Haas (2025)",
+"driver": "OCO",
+"circuit": "Yas Marina Circuit",
+"session": "Race",
+"file": "2025_Yas-Marina-Circuit_Race_OCO.json",
+"errors": {
+"model": 0.012,
+"car_only": 0.112,
+"no_driver": 0.412
+}
+},
+{
+"pair": "HUL \u2192 Kick Sauber (2025)",
+"driver": "HUL",
+"circuit": "Catalunya",
+"session": "Qualifying",
+"file": "2025_Catalunya_Qualifying_HUL.json",
+"errors": {
+"model": 0.883,
+"car_only": 0.387,
+"no_driver": 0.653
+}
+},
+{
+"pair": "HUL \u2192 Kick Sauber (2025)",
+"driver": "HUL",
+"circuit": "Catalunya",
+"session": "Race",
+"file": "2025_Catalunya_Race_HUL.json",
+"errors": {
+"model": 0.875,
+"car_only": 0.05,
+"no_driver": 0.423
+}
+},
+{
+"pair": "HUL \u2192 Kick Sauber (2025)",
+"driver": "HUL",
+"circuit": "Melbourne",
+"session": "Qualifying",
+"file": "2025_Melbourne_Qualifying_HUL.json",
+"errors": {
+"model": 0.791,
+"car_only": 0.25,
+"no_driver": 0.725
+}
+},
+{
+"pair": "HUL \u2192 Kick Sauber (2025)",
+"driver": "HUL",
+"circuit": "Melbourne",
+"session": "Race",
+"file": "2025_Melbourne_Race_HUL.json",
+"errors": {
+"model": 2.622,
+"car_only": 2.647,
+"no_driver": 2.753
+}
+},
+{
+"pair": "HUL \u2192 Kick Sauber (2025)",
+"driver": "HUL",
+"circuit": "Mexico City",
+"session": "Qualifying",
+"file": "2025_Mexico-City_Qualifying_HUL.json",
+"errors": {
+"model": 0.717,
+"car_only": 0.557,
+"no_driver": 0.351
+}
+},
+{
+"pair": "HUL \u2192 Kick Sauber (2025)",
+"driver": "HUL",
+"circuit": "Mexico City",
+"session": "Race",
+"file": "2025_Mexico-City_Race_HUL.json",
+"errors": {
+"model": 1.132,
+"car_only": 0.485,
+"no_driver": 1.064
+}
+},
+{
+"pair": "HUL \u2192 Kick Sauber (2025)",
+"driver": "HUL",
+"circuit": "Miami",
+"session": "Qualifying",
+"file": "2025_Miami_Qualifying_HUL.json",
+"errors": {
+"model": 0.773,
+"car_only": 0.395,
+"no_driver": 0.682
+}
+},
+{
+"pair": "HUL \u2192 Kick Sauber (2025)",
+"driver": "HUL",
+"circuit": "Miami",
+"session": "Race",
+"file": "2025_Miami_Race_HUL.json",
+"errors": {
+"model": 1.605,
+"car_only": 1.595,
+"no_driver": 1.643
+}
+},
+{
+"pair": "HUL \u2192 Kick Sauber (2025)",
+"driver": "HUL",
+"circuit": "Spa-Francorchamps",
+"session": "Qualifying",
+"file": "2025_Spa-Francorchamps_Qualifying_HUL.json",
+"errors": {
+"model": 0.629,
+"car_only": 0.345,
+"no_driver": 0.553
+}
+},
+{
+"pair": "HUL \u2192 Kick Sauber (2025)",
+"driver": "HUL",
+"circuit": "Spa-Francorchamps",
+"session": "Race",
+"file": "2025_Spa-Francorchamps_Race_HUL.json",
+"errors": {
+"model": 0.673,
+"car_only": 0.321,
+"no_driver": 0.12
+}
+},
+{
+"pair": "HUL \u2192 Kick Sauber (2025)",
+"driver": "HUL",
+"circuit": "Suzuka",
+"session": "Qualifying",
+"file": "2025_Suzuka_Qualifying_HUL.json",
+"errors": {
+"model": 0.788,
+"car_only": 0.2,
+"no_driver": 0.28
+}
+},
+{
+"pair": "HUL \u2192 Kick Sauber (2025)",
+"driver": "HUL",
+"circuit": "Suzuka",
+"session": "Race",
+"file": "2025_Suzuka_Race_HUL.json",
+"errors": {
+"model": 1.247,
+"car_only": 0.817,
+"no_driver": 1.56
+}
+}
+]
