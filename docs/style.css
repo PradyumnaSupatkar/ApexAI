@@ -1,0 +1,66 @@
+:root {
+  --bg: #0d1014; --panel: #151a21; --line: #262e39; --text: #d9dee6; --muted: #8592a3;
+  --accent: #5ad1c8;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+body { display: grid; grid-template-rows: auto 1fr auto; }
+
+header { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; padding: 10px 16px;
+  border-bottom: 1px solid var(--line); background: var(--panel); }
+.brand { font-weight: 700; letter-spacing: .04em; }
+.brand span { color: var(--accent); font-weight: 400; }
+.pickers, .transport { display: flex; gap: 10px; align-items: center; }
+label { color: var(--muted); font-size: 13px; }
+select, button { background: #0f1318; color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+  padding: 5px 8px; font: inherit; font-size: 13px; }
+button { cursor: pointer; min-width: 62px; }
+button:hover, select:hover { border-color: var(--accent); }
+#scrub { width: 220px; accent-color: var(--accent); }
+#clock { font-variant-numeric: tabular-nums; min-width: 80px; color: var(--muted); font-size: 13px; }
+
+main { display: grid; grid-template-columns: 230px 1fr; grid-template-rows: 1fr 300px; min-height: 0; }
+#laps { grid-row: 1 / span 2; border-right: 1px solid var(--line); padding: 10px 12px; overflow-y: auto; }
+#laps h2 { font-size: 14px; margin: 4px 0 10px; }
+#laps h2 small { color: var(--muted); font-weight: 400; }
+.lap { display: grid; grid-template-columns: 16px 38px 1fr auto; gap: 6px; align-items: center;
+  padding: 5px 6px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.lap:hover { background: #1b222b; }
+.lap.on { background: #1d2731; }
+.lap .sw { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--line); }
+.lap .drv { font-weight: 600; }
+.lap .team { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lap .time { font-variant-numeric: tabular-nums; }
+.tag { font-size: 10px; color: #0d1014; background: var(--accent); border-radius: 3px; padding: 0 4px; margin-left: 4px; }
+.note { color: var(--muted); font-size: 12px; line-height: 1.4; }
+
+#scene { position: relative; min-height: 0; }
+#scene canvas { display: block; }
+#board { position: absolute; top: 10px; right: 12px; background: rgba(13, 16, 20, .82); border: 1px solid var(--line);
+  border-radius: 8px; padding: 8px 10px; font-size: 13px; min-width: 210px; pointer-events: none; }
+#board .row { display: grid; grid-template-columns: 12px 40px 1fr 64px; gap: 8px; align-items: center; padding: 2px 0; }
+#board .row .v { text-align: right; font-variant-numeric: tabular-nums; }
+#board .row .d { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+#telemetry { border-top: 1px solid var(--line); display: grid; grid-template-rows: repeat(5, 1fr); padding: 4px 8px 6px; min-height: 0; }
+#telemetry .chart { position: relative; min-height: 0; }
+#telemetry canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: col-resize; }
+footer { color: var(--muted); font-size: 11px; padding: 6px 16px; border-top: 1px solid var(--line); }
+
+/* showcase (docs/): results overlay and case note */
+.overlay { position: absolute; inset: 24px; max-width: 760px; margin: auto; height: fit-content; max-height: calc(100% - 48px);
+  overflow-y: auto; background: rgba(13, 16, 20, .94); border: 1px solid var(--line); border-radius: 10px; padding: 18px 22px; }
+.overlay.hidden { display: none; }
+.overlay h2 { margin: 0 0 8px; font-size: 18px; }
+.overlay p { line-height: 1.5; font-size: 14px; }
+.overlay table { border-collapse: collapse; width: 100%; font-size: 13px; margin: 10px 0; font-variant-numeric: tabular-nums; }
+.overlay th, .overlay td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+.overlay th { color: var(--muted); font-weight: 500; }
+.overlay td small { color: var(--muted); }
+.overlay tr:last-child td { font-weight: 600; }
+#caseNote { color: var(--text); }
+body[data-mode="showcase"] main { grid-template-columns: 290px 1fr; }
+body[data-mode="showcase"] .lap { grid-template-columns: 16px auto 1fr auto; }
+body[data-mode="showcase"] #board .row { grid-template-columns: 12px auto 1fr 64px; }
+body[data-mode="showcase"] #board { min-width: 250px; }

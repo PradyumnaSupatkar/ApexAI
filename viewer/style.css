@@ -47,3 +47,20 @@ main { display: grid; grid-template-columns: 230px 1fr; grid-template-rows: 1fr 
 #telemetry .chart { position: relative; min-height: 0; }
 #telemetry canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: col-resize; }
 footer { color: var(--muted); font-size: 11px; padding: 6px 16px; border-top: 1px solid var(--line); }
+
+/* showcase (docs/): results overlay and case note */
+.overlay { position: absolute; inset: 24px; max-width: 760px; margin: auto; height: fit-content; max-height: calc(100% - 48px);
+  overflow-y: auto; background: rgba(13, 16, 20, .94); border: 1px solid var(--line); border-radius: 10px; padding: 18px 22px; }
+.overlay.hidden { display: none; }
+.overlay h2 { margin: 0 0 8px; font-size: 18px; }
+.overlay p { line-height: 1.5; font-size: 14px; }
+.overlay table { border-collapse: collapse; width: 100%; font-size: 13px; margin: 10px 0; font-variant-numeric: tabular-nums; }
+.overlay th, .overlay td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+.overlay th { color: var(--muted); font-weight: 500; }
+.overlay td small { color: var(--muted); }
+.overlay tr:last-child td { font-weight: 600; }
+#caseNote { color: var(--text); }
+body[data-mode="showcase"] main { grid-template-columns: 290px 1fr; }
+body[data-mode="showcase"] .lap { grid-template-columns: 16px auto 1fr auto; }
+body[data-mode="showcase"] #board .row { grid-template-columns: 12px auto 1fr 64px; }
+body[data-mode="showcase"] #board { min-width: 250px; }

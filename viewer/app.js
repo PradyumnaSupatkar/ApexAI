@@ -11,6 +11,9 @@ const Z_EXAG = 2.5;         // elevation exaggeration, so hills read in 3D
 
 const $ = (id) => document.getElementById(id);
 const state = { sessions: [], doc: null, selected: [], t: 0, playing: false, rate: 1, last: 0, camMode: "orbit" };
+// Showcase mode (docs/, built by build_showcase.py): curated test cases instead of all sessions;
+// each case holds the driver's real lap, the teammate's lap and the model's laps, all shown.
+const SHOW = document.body.dataset.mode === "showcase";
 
 // ---------------------------------------------------------------- three.js scene
 const host = $("scene");
@@ -163,7 +166,7 @@ function update() {
     }
     const tag = s.lap.source === "generated" ? '<span class="tag">gen</span>' : "";
     return `<div class="row"><span class="sw" style="background:${s.color};width:10px;height:10px;border-radius:50%"></span>
-      <b>${s.lap.driver}${tag}</b><span class="d">${a.done ? s.lap.lap_time.toFixed(3) : gap}</span>
+      <b>${s.lap.short || s.lap.driver}${tag}</b><span class="d">${a.done ? s.lap.lap_time.toFixed(3) : gap}</span>
       <span class="v">${Math.round(a.speed)} km/h G${a.gear}</span></div>`;
   }).join("");
   $("clock").textContent = `${state.t.toFixed(3)} s`;
@@ -286,6 +289,32 @@ function refreshPickers(changed) {
   if (tag) loadSession(tag);
 }
 
+function refreshShowcase(changed) {
+  const S = state.sessions;
+  const pairs = [...new Set(S.map((s) => s.pair))];
+  if (!changed) fillSelect($("year"), pairs, pairs[0]);
+  const p = $("year").value;
+  const circuits = [...new Set(S.filter((s) => s.pair === p).map((s) => s.circuit))];
+  if (!changed || changed === "year") fillSelect($("circuit"), circuits, $("circuit").value);
+  const c = $("circuit").value;
+  fillSelect($("session"), S.filter((s) => s.pair === p && s.circuit === c).map((s) => s.session), $("session").value);
+  const cs = S.find((s) => s.pair === p && s.circuit === c && s.session === $("session").value);
+  if (cs) loadCase(cs);
+}
+
+async function loadCase(cs) {
+  state.playing = false; $("play").textContent = "Play";
+  const doc = await loadJSON(`data/cases/${cs.file}`);
+  state.doc = doc;
+  buildTrack(doc.reference);
+  state.selected = [];
+  setSelection(doc.laps.slice(0, MAX_LAPS));   // fixed colours by role: real, teammate, model, no driver
+  renderLapList();
+  const e = cs.errors, f = (v) => (v == null ? "n/a" : v.toFixed(2) + " s");
+  $("caseNote").innerHTML = `Lap-time error against ${cs.driver}'s real lap in this case: model ${f(e.model)},
+    teammate's lap ${f(e.car_only)}${e.no_driver != null ? `, model without the driver ${f(e.no_driver)}` : ""}.`;
+}
+
 async function loadSession(tag) {
   state.playing = false; $("play").textContent = "Play";
   const doc = await loadJSON(`data/${tag}.json`);
@@ -313,15 +342,16 @@ function setSelection(laps) {
 }
 
 function renderLapList() {
-  const best = state.doc.laps[0]?.lap_time || 0;
+  const best = SHOW ? state.doc.laps[0].lap_time : (state.doc.laps[0]?.lap_time || 0);
   $("lapList").innerHTML = state.doc.laps.map((l) => {
     const s = state.selected.find((x) => x.lap.id === l.id);
-    const gap = l.lap_time - best;
+    const gap = SHOW && l === state.doc.laps[0] ? 0 : l.lap_time - best;
     const tag = l.source === "generated" ? '<span class="tag">generated</span>' : "";
-    return `<div class="lap ${s ? "on" : ""}" data-id="${l.id}" title="${l.team_season}, ${l.source === "generated" ? "generated" : "lap " + l.lap_number}, ${l.compound || "?"}">
+    const time = gap ? (gap > 0 ? "+" : "") + gap.toFixed(3) : l.lap_time.toFixed(3);
+    return `<div class="lap ${s ? "on" : ""}" data-id="${l.id}" title="${l.desc || l.team_season}, ${l.source === "generated" ? "generated" : "lap " + l.lap_number}, ${l.compound || "?"}">
       <span class="sw" style="background:${s ? s.color : "transparent"}"></span>
-      <span class="drv">${l.driver}${tag}</span><span class="team">${l.team}</span>
-      <span class="time">${gap ? "+" + gap.toFixed(3) : l.lap_time.toFixed(3)}</span></div>`;
+      <span class="drv">${l.driver}${tag}</span><span class="team">${l.desc || l.team}</span>
+      <span class="time">${time}</span></div>`;
   }).join("");
   for (const el of $("lapList").querySelectorAll(".lap")) {
     el.onclick = () => {
@@ -346,9 +376,10 @@ window.addEventListener("keydown", (e) => { if (e.code === "Space" && e.target.t
 $("rate").onchange = (e) => (state.rate = +e.target.value);
 $("scrub").oninput = (e) => { state.t = maxTime() * e.target.value / 1000; update(); };
 $("camera").onchange = (e) => setCamera(e.target.value, true);
-$("year").onchange = () => refreshPickers("year");
-$("circuit").onchange = () => refreshPickers("circuit");
-$("session").onchange = () => refreshPickers("session");
+const refresh = (k) => (SHOW ? refreshShowcase(k) : refreshPickers(k));
+$("year").onchange = () => refresh("year");
+$("circuit").onchange = () => refresh("circuit");
+$("session").onchange = () => refresh("session");
 
 function loop(now) {
   const dt = state.last ? (now - state.last) / 1000 : 0;
@@ -365,7 +396,26 @@ function loop(now) {
 
 (async function init() {
   resize();
-  state.sessions = await loadJSON("data/sessions.json");
-  refreshPickers();
+  state.sessions = await loadJSON(SHOW ? "data/cases.json" : "data/sessions.json");
+  if (SHOW) { refreshShowcase(); renderResults(await loadJSON("data/results.json")); } else refreshPickers();
   requestAnimationFrame(loop);
-})().catch((e) => { $("board").textContent = `Could not load data: ${e.message}. Run export_viewer.py and serve viewer/ over http.`; });
+})().catch((e) => {
+  $("board").textContent = `Could not load data: ${e.message}. ` +
+    (SHOW ? "Run build_showcase.py and serve docs/ over http." : "Run export_viewer.py and serve viewer/ over http.");
+});
+
+// ---------------------------------------------------------------- showcase results panel
+function renderResults(R) {
+  const f = (v, d = 2) => (v >= 0 ? "+" : "\u2212") + Math.abs(v).toFixed(d);
+  const ci = (x, d = 2, u = "") => `${f(x.mean, d)}${u} <small>[${f(x.lo, d)}, ${f(x.hi, d)}]</small>`;
+  const rows = R.groups.map((g) => `<tr><td>${g.name}</td><td>${g.cases}</td>
+    <td>${ci(g.lap_time, 2, " s")}</td><td>${Math.round(100 * g.lap_time.wins)}%</td>
+    <td>${ci(g.braking, 1, " m")}</td></tr>`).join("");
+  $("results").innerHTML = `<h2>Results on the held-out 2025 transfers</h2>
+    <p>${R.intro}</p>
+    <table><thead><tr><th>Pair</th><th>Cases</th><th>Lap time, model \u2212 teammate</th><th>Model wins</th>
+    <th>Braking point, model \u2212 teammate</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="note">${R.note}</p><button id="closeResults">Watch the laps</button>`;
+  $("closeResults").onclick = () => $("results").classList.add("hidden");
+  $("showResults").onclick = () => $("results").classList.remove("hidden");
+}
