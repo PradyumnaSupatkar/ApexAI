@@ -1,0 +1,10 @@
+nu4_tau0.1_s00.1_exp4_exp0_fit0_wetkeep_fuelkeep_outkeep
+race backtest [2010, 2024]
+units 51, seasons 2010-2023, sessions 683
+MAE of the season-mean gap per unit (percent): network 0.274, zero 0.266, chain 0.509, no_penalty 0.286
+per-session MAE (percent): network 0.526, zero 0.512, chain 0.684, no_penalty 0.527
+network minus zero: +0.008 [-0.039, +0.055], network closer in 49% of units -> matches zero
+network minus chain: -0.235 [-0.377, -0.108], network closer in 67% of units -> beats chain
+network minus no_penalty: -0.012 [-0.029, +0.004], network closer in 55% of units -> matches no_penalty
+coverage of the 80% prediction intervals: 78%
+
