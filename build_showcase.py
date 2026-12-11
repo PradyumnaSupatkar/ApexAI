@@ -34,6 +34,23 @@ import metrics
 import splits
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+DATA_LICENSE = """# Showcase data
+
+The files in this folder are the showcase cases only: resampled laps (256 points each) for the
+held-out 2025 driver transfers, real and generated, built by `build_showcase.py`. The project's
+raw dataset and OpenF1 downloads are not published.
+
+Lap data derived from OpenF1 (openf1.org), licensed CC BY-NC-SA 4.0
+(https://creativecommons.org/licenses/by-nc-sa/4.0/); this data is shared under the same
+license, for non-commercial use. Generated laps are model outputs derived from that data and are
+shared under the same license.
+
+This license covers the data in this folder only. The code of the project is licensed
+separately (see the repository README).
+
+Unofficial project, not affiliated with Formula 1, the FIA or any team. F1 trademarks belong to
+Formula One Licensing B.V.
+"""
 CLEAN = os.path.join(ROOT, "data", "clean")
 OUT = os.path.join(ROOT, "docs")
 
@@ -147,6 +164,8 @@ def main():
     for src, dst in [("showcase.html", "index.html"), ("app.js", "app.js"), ("style.css", "style.css")]:
         shutil.copy(os.path.join(ROOT, "viewer", src), os.path.join(OUT, dst))
     open(os.path.join(OUT, ".nojekyll"), "w").close()
+    with open(os.path.join(OUT, "data", "LICENSE.md"), "w", encoding="utf-8") as f:
+        f.write(DATA_LICENSE)
 
     err = detail.set_index(["driver", "tag", "method"])["lap_time_s"]
     index = []

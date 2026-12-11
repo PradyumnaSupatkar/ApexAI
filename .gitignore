@@ -33,5 +33,6 @@ PROMPT-*.md
 # Viewer data (exported from data/clean; not published)
 viewer/data/
 
-# Showcase data (built by build_showcase.py from data/; publishing it is the owner's decision)
-docs/data/
+
+# Showcase data for GitHub Pages: the 48 resampled cases only (see docs/data/LICENSE.md)
+!docs/data/

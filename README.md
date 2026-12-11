@@ -2,7 +2,7 @@
 
 Machine learning on Formula 1 telemetry. The project has two versions.
 
-Unofficial research project. Not associated with Formula 1, the FIA or any team.
+Unofficial project, not affiliated with Formula 1, the FIA or any team. F1 trademarks belong to Formula One Licensing B.V.
 
 ## Timeline
 
@@ -274,6 +274,17 @@ offset. No F1 or team logos, colours or liveries. See `viewer/README.md`.
   laps (calibrated balanced accuracy 0.56–0.72, AUC 0.61–0.87), so it can support a style claim
   but not prove one. Corner-level metrics cannot separate drivers at this data resolution.
 - Lap times come from the speed profile over the integrated lap length, not from timing.
+
+### Licensing
+
+Code and data are licensed separately.
+
+- **Data:** only the showcase cases in `docs/data/` are published (48 cases of resampled real
+  and generated laps; see `docs/data/LICENSE.md`). Lap data derived from OpenF1 (openf1.org),
+  licensed CC BY-NC-SA 4.0; this data is shared under the same license, for non-commercial use.
+  The raw dataset (`data/`), the cleaned laps and the OpenF1 downloads are not published.
+- **Code:** the data license does not apply to the code. The repository has no code license
+  file yet; choosing one is the owner's decision.
 
 ### Files
 

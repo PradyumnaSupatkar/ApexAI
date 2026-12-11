@@ -64,3 +64,4 @@ body[data-mode="showcase"] main { grid-template-columns: 290px 1fr; }
 body[data-mode="showcase"] .lap { grid-template-columns: 16px auto 1fr auto; }
 body[data-mode="showcase"] #board .row { grid-template-columns: 12px auto 1fr 64px; }
 body[data-mode="showcase"] #board { min-width: 250px; }
+footer a { color: var(--muted); }
