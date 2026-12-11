@@ -1,5 +1,5 @@
 Ghost laps on validation sessions vs. baselines
-checkpoint checkpoints/anchor_res/best.pt (step 30000), 16 samples per case, 50 DDIM steps; reduction rules ['mean_profile', 'nearest_median', 'median_profile', 'fastest']; 200 cases; 0.2 min
+checkpoint checkpoints/anchor_res/best.pt (step 30000), 16 samples per case, 50 DDIM steps; reduction rules ['mean_profile', 'nearest_median', 'median_profile', 'fastest']; 200 cases; 0.8 min
 samples loaded from runs/samples_val_anchor_res.npz
 Intervals: 95% bootstrap over cases (10,000 resamples); cases of one driver are correlated, so the
 intervals are somewhat optimistic.
@@ -17,6 +17,8 @@ Signed lap-time error, generated (or baseline) minus real: mean (bias) and std (
 method                  session                      
 car_only                Qualifying  0.05  0.72    102
                         Race       -0.19  2.09     98
+car_only_mean           Qualifying  0.50  0.68    102
+                        Race       -0.27  2.11     98
 car_only_nearest        Qualifying  0.25  0.64    102
                         Race       -0.05  1.78     98
 model_w0_fastest        Qualifying -0.93  0.83    102
@@ -52,6 +54,24 @@ model_w3_median_profile Qualifying  0.07  0.74    102
 model_w3_nearest_median Qualifying  0.14  0.78    102
                         Race       -0.15  2.35     98
 
+Control for averaging: model_w1_mean_profile minus car_only_mean (the pointwise mean of up to 16 of the
+teammate's real laps nearest in lap time to the car_only lap). An averaged lap has smoother braking
+and apex traces; a corner-level gain over car_only that car_only_mean also has is an averaging
+effect, not driver style.
+            cases              lap time error (s)        braking point error (m)        apex speed error (km/h)
+group                                                                                                          
+Qualifying    102  -0.26 [-0.36, -0.16], wins 74%  -1.24 [-5.56, 3.29], wins 55%  -0.18 [-0.49, 0.15], wins 61%
+Race           98    0.10 [-0.02, 0.22], wins 43%  -1.70 [-5.68, 2.27], wins 59%   0.26 [-0.04, 0.57], wins 44%
+all           200  -0.08 [-0.17, -0.00], wins 58%  -1.46 [-4.44, 1.55], wins 57%   0.04 [-0.19, 0.25], wins 52%
+
+Driver ablation: model_w1_mean_profile minus model_w0_mean_profile (the same model and rule with the driver label
+dropped, guidance 0). Negative = the driver label brings the lap closer to the driver's real lap.
+            cases              lap time error (s)       braking point error (m)         apex speed error (km/h)
+group                                                                                                          
+Qualifying    102  -0.09 [-0.15, -0.04], wins 64%  0.59 [-2.38, 3.80], wins 60%  -0.14 [-0.27, -0.01], wins 57%
+Race           98   -0.03 [-0.08, 0.03], wins 52%  0.01 [-2.09, 2.55], wins 50%   -0.09 [-0.21, 0.04], wins 56%
+all           200  -0.06 [-0.10, -0.02], wins 58%  0.31 [-1.55, 2.33], wins 55%  -0.11 [-0.20, -0.02], wins 56%
+
 Also: model_w1_mean_profile minus car_only_nearest (the teammate's lap nearest in lap number to the target lap,
 a stronger baseline that uses the target lap's place in the session)
             cases             lap time error (s)         braking point error (m)         apex speed error (km/h)
@@ -73,6 +93,7 @@ All sessions, headline (mean [95% CI] over 200 cases)
 method                                                                                    
 car_only                 0.62 [0.47, 0.85]    24.23 [21.11, 27.69]       4.05 [3.66, 4.55]
 car_only_nearest         0.65 [0.52, 0.84]    25.22 [22.08, 28.69]       4.28 [3.86, 4.83]
+car_only_mean            0.71 [0.57, 0.95]    22.51 [18.98, 26.40]       3.95 [3.55, 4.50]
 model_w0_mean_profile    0.69 [0.55, 0.92]    20.74 [17.64, 24.26]       4.10 [3.68, 4.63]
 model_w0_nearest_median  0.69 [0.54, 0.92]    26.31 [22.96, 30.00]       5.10 [4.66, 5.65]
 model_w0_median_profile  0.68 [0.54, 0.92]    20.89 [17.74, 24.45]       4.04 [3.63, 4.58]
@@ -95,6 +116,7 @@ Qualifying, headline (mean [95% CI] over 102 cases)
 method                                                                                    
 car_only                 0.54 [0.45, 0.64]    22.36 [18.58, 26.43]       3.58 [3.34, 3.84]
 car_only_nearest         0.52 [0.44, 0.61]    22.68 [18.93, 26.84]       3.69 [3.47, 3.92]
+car_only_mean            0.72 [0.64, 0.81]    20.55 [16.62, 24.74]       3.66 [3.42, 3.89]
 model_w0_mean_profile    0.56 [0.47, 0.65]    18.72 [15.02, 22.92]       3.61 [3.32, 3.95]
 model_w0_nearest_median  0.55 [0.47, 0.64]    25.02 [20.60, 29.91]       4.44 [4.12, 4.79]
 model_w0_median_profile  0.55 [0.47, 0.64]    18.43 [14.81, 22.73]       3.55 [3.28, 3.85]
@@ -117,6 +139,7 @@ Race, headline (mean [95% CI] over 98 cases)
 method                                                                                    
 car_only                 0.69 [0.42, 1.18]    26.17 [21.45, 31.75]       4.53 [3.80, 5.50]
 car_only_nearest         0.78 [0.55, 1.16]    27.86 [22.92, 33.39]       4.88 [4.08, 5.96]
+car_only_mean            0.71 [0.43, 1.19]    24.55 [18.80, 31.03]       4.26 [3.49, 5.34]
 model_w0_mean_profile    0.83 [0.56, 1.30]    22.84 [18.01, 28.50]       4.60 [3.84, 5.64]
 model_w0_nearest_median  0.83 [0.55, 1.30]    27.65 [22.77, 33.25]       5.78 [4.98, 6.86]
 model_w0_median_profile  0.82 [0.55, 1.30]    23.45 [18.53, 29.20]       4.56 [3.79, 5.61]
@@ -139,6 +162,7 @@ All sessions, secondary metrics (mean over cases)
 method                                                                                                                                      
 car_only                         0.69                13.26                3.30        7.93          12.99       17.30          0.36     0.99
 car_only_nearest                 0.73                13.82                3.47        7.86          12.93       17.10          0.37     0.99
+car_only_mean                    0.81                10.92                3.20        6.66          10.72       13.93          0.27     0.99
 model_w0_mean_profile            0.78                10.78                3.34        6.85          10.78       13.27          0.27     1.00
 model_w0_nearest_median          0.78                13.86                4.15        8.63          13.54       17.42          0.37     0.99
 model_w0_median_profile          0.77                10.74                3.29        6.90          11.33       14.30          0.27     0.99

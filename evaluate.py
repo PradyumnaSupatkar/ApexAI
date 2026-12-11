@@ -68,6 +68,9 @@ KEYS = ["driver", "tag"]
 
 # ---------------------------------------------------------------- cases
 
+MATE_K = 16   # laps averaged by car_only_mean, as many as the model's samples
+
+
 def build_cases(d: pd.DataFrame, split: str, n_val: int = 0, seed: int = 0) -> pd.DataFrame:
     """Target rows (copies of index rows) with 'target' (index label of the driver's representative
     lap), 'mate' (the teammate's representative lap, or -1) and 'mates' (teammate names)."""
@@ -89,14 +92,17 @@ def build_cases(d: pd.DataFrame, split: str, n_val: int = 0, seed: int = 0) -> p
         pool = v
     cs = d.loc[rows].copy()
     cs["target"] = rows
-    mate, mates, near = [], [], []
+    mate, mates, near, group = [], [], [], []
     for _, r in cs.iterrows():
         g = pool[(pool["tag"] == r["tag"]) & (pool["team_season"] == r["team_season"]) & (pool["driver"] != r["driver"])]
         mates.append(sorted(set(g["driver"])))
         mate.append(baselines.representative(g, r["session"]) if len(g) else -1)
         # the teammate's lap nearest in lap number to the target lap (car_only_nearest baseline)
         near.append(int((g["lap_number"] - r["lap_number"]).abs().idxmin()) if len(g) else -1)
-    cs["mate"], cs["mates"], cs["mate_near"] = mate, mates, near
+        # the teammate's MATE_K laps nearest in lap time to the car_only lap (car_only_mean baseline)
+        group.append(list((g["lap_time"] - g.loc[mate[-1], "lap_time"]).abs().sort_values(kind="stable")
+                          .index[:MATE_K]) if len(g) else [])
+    cs["mate"], cs["mates"], cs["mate_near"], cs["mate_group"] = mate, mates, near, group
     return cs.reset_index(drop=True)
 
 
@@ -107,7 +113,7 @@ def generate(model, vocabs, mean, std, cs: pd.DataFrame, K: int, steps: int, w: 
     """K post-processed samples per case at the target laps' conditions: [n, K, 256, C] float32.
     `extra(case_rows) -> dict` adds model-specific inputs per sample (the anchor model's reference
     lap); such a model's `decode(x, cond, mean, std)` maps its output back to a lap."""
-    ds = data.LapDataset(cs.drop(columns=["target", "mate", "mates", "mate_driver", "mate_near"], errors="ignore"), vocabs)
+    ds = data.LapDataset(cs.drop(columns=["target", "mate", "mates", "mate_driver", "mate_near", "mate_group"], errors="ignore"), vocabs)
     base = ds.conditions(list(range(len(cs))))
     cond_all = {k: v.repeat_interleave(K) for k, v in base.items()}
     g = torch.Generator(device=dev).manual_seed(seed)
@@ -289,6 +295,12 @@ def main():
         rows.append({**{k: cs.loc[j, k] for k in ["driver", "team", "tag", "circuit", "session"]},
                      "method": "car_only_nearest", **score(laps[pos[cs.loc[j, "mate_near"]]], tgt_laps[j],
                                                            float(cs.loc[j, "lap_length_m"]), bands)})
+        # control for averaging: the pointwise mean of the teammate's laps nearest in lap time to the
+        # car_only lap, reduced like the model's mean_profile
+        grp = np.stack([laps[pos[i]] for i in cs.loc[j, "mate_group"]])
+        rows.append({**{k: cs.loc[j, k] for k in ["driver", "team", "tag", "circuit", "session"]},
+                     "method": "car_only_mean", "n_avg": len(grp), **score(diffusion.postprocess(grp.mean(0)), tgt_laps[j],
+                                                                             float(cs.loc[j, "lap_length_m"]), bands)})
     res = pd.DataFrame(rows)
     real = cs[["driver", "team", "tag", "circuit", "session"]].assign(judge_p=p_real, method="real_target")
     parts = [res, real]
@@ -380,7 +392,16 @@ def summary(res, a, ck, unknown, n_cases, secs) -> str:
               "Negative = the model is closer to the driver's real lap; 'wins' = share of cases where it is.\n")
     out.write(paired(r, primary, "car_only", groups_for(r, a.split)) + "\n\n")
     out.write("Signed lap-time error, generated (or baseline) minus real: mean (bias) and std (spread), seconds\n")
-    out.write(signed_block(r, models + ["car_only", "car_only_nearest"]) + "\n\n")
+    out.write(signed_block(r, models + ["car_only", "car_only_nearest", "car_only_mean"]) + "\n\n")
+    out.write(f"Control for averaging: {primary} minus car_only_mean (the pointwise mean of up to {MATE_K} of the\n"
+              "teammate's real laps nearest in lap time to the car_only lap). An averaged lap has smoother braking\n"
+              "and apex traces; a corner-level gain over car_only that car_only_mean also has is an averaging\n"
+              "effect, not driver style.\n" + paired(r, primary, "car_only_mean", groups_for(r, a.split)) + "\n\n")
+    ablation = "model_w0" + primary[len(f"model_w{a.primary:g}"):]
+    if ablation in models and ablation != primary:
+        out.write(f"Driver ablation: {primary} minus {ablation} (the same model and rule with the driver label\n"
+                  "dropped, guidance 0). Negative = the driver label brings the lap closer to the driver's real lap.\n"
+                  + paired(r, primary, ablation, groups_for(r, a.split)) + "\n\n")
     out.write(f"Also: {primary} minus car_only_nearest (the teammate's lap nearest in lap number to the target lap,\n"
               "a stronger baseline that uses the target lap's place in the session)\n"
               + paired(r, primary, "car_only_nearest", groups_for(r, a.split)) + "\n\n")
@@ -389,7 +410,7 @@ def summary(res, a, ck, unknown, n_cases, secs) -> str:
               "Read the model against the two real-lap columns.\n")
     out.write(judge_block(r, models, a.split) + "\n\n")
 
-    methods = [m for m in baselines.METHODS + ["car_only_nearest"] + models if m in set(r["method"])]
+    methods = [m for m in baselines.METHODS + ["car_only_nearest", "car_only_mean"] + models if m in set(r["method"])]
     for sess in (None, "Qualifying", "Race"):
         part = r if sess is None else r[r["session"] == sess]
         if part.empty:
