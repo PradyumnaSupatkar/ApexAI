@@ -1,0 +1,46 @@
+Phase B final fit and figures (setting: nu4_tau0.05_s00.1_exp4_exp0_fit0_wetdrop_fuelkeep_outkeep)
+
+Teammate graph (drivers linked by at least one qualifying session as teammates):
+  1996-2009: 1 connected component(s), sizes [86]
+  2010-2024: 3 connected component(s), sizes [76, 2, 2]
+  2025-2026: 10 connected component(s), sizes [5, 4, 3, 2, 2, 2] ...
+  1996-2026: 2 connected component(s), sizes [145, 2]
+
+New-team penalty (all data 1996-2026, Gibbs, 3000 draws): pi = 0.125% [0.052, 0.197] at a mover's first race, decaying as exp(-k/4); MAP 0.125, Laplace sd 0.030
+  on a 90 s lap: 0.113 s at the first race, 0.041 s at the fifth
+
+Driver effects in 2026 (model estimate of qualifying pace, % vs the average of these drivers; negative = faster), mean [95%]:
+  max_verstappen       -0.353 [-0.504, -0.202]
+  sainz                -0.204 [-0.366, -0.041]
+  leclerc              -0.186 [-0.340, -0.028]
+  gasly                -0.138 [-0.297, +0.024]
+  alonso               -0.133 [-0.329, +0.052]
+  russell              -0.104 [-0.275, +0.061]
+  bearman              -0.103 [-0.268, +0.064]
+  hamilton             -0.099 [-0.261, +0.058]
+  norris               -0.070 [-0.252, +0.117]
+  hadjar               -0.053 [-0.210, +0.098]
+  hulkenberg           -0.030 [-0.208, +0.140]
+  bottas               +0.009 [-0.174, +0.196]
+  albon                +0.011 [-0.157, +0.176]
+  antonelli            +0.027 [-0.139, +0.195]
+  piastri              +0.037 [-0.149, +0.220]
+  bortoleto            +0.048 [-0.132, +0.229]
+  perez                +0.052 [-0.130, +0.235]
+  ocon                 +0.080 [-0.089, +0.247]
+  arvid_lindblad       +0.122 [-0.038, +0.279]
+  lawson               +0.149 [-0.011, +0.309]
+  tsunoda              +0.162 [-0.008, +0.334]
+  ryo_hirakawa         +0.165 [-0.041, +0.363]
+  colapinto            +0.166 [-0.001, +0.334]
+  rafael_camara        +0.171 [-0.018, +0.356]
+  stroll               +0.275 [+0.081, +0.466]
+
+Penalty by races into the new stint (free bins, relative to 20+ races and to non-movers), mean [95%]:
+  k 0      +0.131 [+0.015, +0.244]
+  k 1      +0.062 [-0.036, +0.161]
+  k 2      +0.073 [-0.033, +0.177]
+  k 3      +0.052 [-0.062, +0.164]
+  k 4-5    +0.088 [+0.012, +0.164]
+  k 6-9    +0.016 [-0.040, +0.074]
+  k 10-19  -0.013 [-0.053, +0.029]
