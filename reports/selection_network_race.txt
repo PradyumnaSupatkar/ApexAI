@@ -1,0 +1,20 @@
+Phase B, secondary target: race pace. Pre-registration, written 2026-12-12 before any race-pace
+fit (development or later).
+
+Observation: per race, the gap between two teammates' median clean race laps (history.py: lap 1,
+pit-in/out laps from 2011, laps over 107% of the driver's median dropped; at least 10 clean laps;
+no mechanical retirements), gap = 100 * log(pace_a / pace_b). Fuel, tyres and strategy are left
+to the noise. Before 2011 there is no pit-stop data, so in/out laps are caught only by the 107%
+rule.
+
+Model, backtest, baselines, metrics, wording rule: as for qualifying (reports/selection_network.txt),
+with race-pace gaps in place of qualifying gaps, a race-only fit (no qualifying channel), units
+built from races (at least 3 races together after dropping gaps over 5%). Units: development
+1997-2009 48, test 2010-2024 51, telemetry 2025-2026 7.
+
+Development grid (144 settings): {normal with gaps >5% dropped, Student-t nu 4}; tau {0.05, 0.1,
+0.2}; sigma0 {0.1, 0.15, 0.25, 0.5}; fit_sd {0, 0.3}; penalty {none, exp h=4, exp h=12}; no
+experience term; no wet or fuel-era filters (race rows). Chosen by the lowest development MAE
+(ties within 0.002: simpler), with the nested leave-one-season-out estimate reported.
+Then the test era once and the telemetry era once with the chosen setting, reported whatever they
+show. Race pace is secondary: no stop rule; it is reported next to qualifying.

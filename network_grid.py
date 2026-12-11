@@ -54,7 +54,20 @@ def grid_amend1() -> list[N.Config]:
     return out
 
 
-GRIDS = {"main": (grid, "grid_dev.csv", "network_dev.txt"), "amend1": (grid_amend1, "grid_dev_amend1.csv", "network_dev_amend1.txt")}
+def grid_race() -> list[N.Config]:
+    out = []
+    for lik, tau, s0, fsd, pen in itertools.product(["normal", "t4"], [0.05, 0.1, 0.2], [0.1, 0.15, 0.25, 0.5], [0.0, 0.3],
+                                                    ["none", "exp4", "exp12"]):
+        penalty, h = (("exp", float(pen[3:])) if pen.startswith("exp") else (pen, 6.0))
+        out.append(N.Config(nu=0.0 if lik == "normal" else 4.0, outliers="drop" if lik == "normal" else "keep",
+                            tau=tau, sigma0=s0, fit_sd=fsd, penalty=penalty, half_life=h, experience=0.0,
+                            wet="keep", fuel_era="keep"))
+    return out
+
+
+GRIDS = {"main": (grid, "grid_dev.csv", "network_dev.txt", "quali"),
+         "amend1": (grid_amend1, "grid_dev_amend1.csv", "network_dev_amend1.txt", "quali"),
+         "race": (grid_race, "grid_dev_race.csv", "network_dev_race.txt", "race")}
 
 
 def complexity(c: N.Config) -> tuple:
@@ -66,16 +79,16 @@ def complexity(c: N.Config) -> tuple:
 _R = None
 
 
-def _init():
+def _init(kind="quali"):
     global _P, _R
-    _P = N.load_pairs("quali")
-    _R = N.load_pairs("race")
+    _P = N.load_pairs(kind)
+    _R = N.load_pairs("race") if kind == "quali" else None
 
 
 def _job(args):
     cfg, Y = args
     p = _P
-    train = N.fit_rows(p[p["season"] < Y], cfg, _R[_R["season"] < Y])
+    train = N.fit_rows(p[p["season"] < Y], cfg, _R[_R["season"] < Y] if _R is not None else None)
     us = N.units(p, Y)
     rows = []
     fit = None
@@ -109,7 +122,7 @@ def main():
     ap.add_argument("--reuse", action="store_true", help="score an existing grid csv")
     ap.add_argument("--grid", default="main", choices=list(GRIDS))
     a = ap.parse_args()
-    gfn, out_csv, rep_name = GRIDS[a.grid]
+    gfn, out_csv, rep_name, kind = GRIDS[a.grid]
     global OUT, REPORT
     OUT = os.path.join(ROOT, "data", "history", out_csv)
     REPORT = os.path.join(ROOT, "reports", rep_name)
@@ -119,7 +132,7 @@ def main():
         from multiprocessing import Pool
         jobs = [(c, Y) for c in cfgs.values() for Y in DEV]
         rows = []
-        with Pool(a.workers, initializer=_init) as pool:
+        with Pool(a.workers, initializer=_init, initargs=(kind,)) as pool:
             for i, rs in enumerate(pool.imap_unordered(_job, jobs, chunksize=4)):
                 rows += rs
                 if i % 2000 == 0:
@@ -140,7 +153,7 @@ def main():
 
     out = []
     w = out.append
-    w("Phase B, development era (1997-2009): grid of the pre-registered settings (reports/selection_network.txt)\n")
+    w(f"Phase B ({kind}), development era (1997-2009): grid of the pre-registered settings (reports/selection_network*.txt)\n")
     w(f"{len(cfgs)} settings, {r.groupby('tag').size().iloc[0]} units each; {(time.time() - t0) / 60:.1f} min\n\n")
     mae = r.groupby("tag")["err"].mean().sort_values()
     w(f"zero-gap MAE {c['zero_err'].mean():.3f}; network MAE over settings: best {mae.iloc[0]:.3f}, "

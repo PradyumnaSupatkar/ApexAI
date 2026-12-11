@@ -42,6 +42,7 @@ from scipy import linalg
 ROOT = os.path.dirname(os.path.abspath(__file__))
 H = os.path.join(ROOT, "data", "history")
 PI_SD = 1.0           # prior sd of the penalty (percent)
+PEN_BINS = [(0, 0), (1, 1), (2, 2), (3, 3), (4, 5), (6, 9), (10, 19)]   # races into a new stint (figure)
 MIN_SESSIONS = 3
 OUTLIER_PCT = 5.0     # sessions with |gap| above this are not evaluation targets (history.py flags them)
 
@@ -167,9 +168,12 @@ class Fit:
         self.ds = ds
         self.col = {(d, int(y)): i for i, (d, y) in enumerate(zip(ds["driver"], ds["season"]))}
         n_th = len(ds)
-        self.i_pi = n_th if cfg.penalty != "none" else None
-        self.i_ex = n_th + (cfg.penalty != "none") if cfg.experience > 0 else None
-        n0 = n_th + (cfg.penalty != "none") + (cfg.experience > 0)
+        one_pen = cfg.penalty not in ("none", "bins")
+        self.i_pi = n_th if one_pen else None
+        self.i_bins = list(range(n_th, n_th + len(PEN_BINS))) if cfg.penalty == "bins" else []
+        n_pen = int(one_pen) + len(self.i_bins)
+        self.i_ex = n_th + n_pen if cfg.experience > 0 else None
+        n0 = n_th + n_pen + (cfg.experience > 0)
         if cfg.fit_sd > 0:   # driver-team-season offsets
             g = pd.concat([p[["driver_a", "org", "season"]].set_axis(["driver", "org", "season"], axis=1),
                            p[["driver_b", "org", "season"]].set_axis(["driver", "org", "season"], axis=1)]).drop_duplicates()
@@ -190,6 +194,8 @@ class Fit:
             P[self.i_pi, self.i_pi] = 1 / PI_SD ** 2
         if self.i_ex is not None:
             P[self.i_ex, self.i_ex] = 1 / PI_SD ** 2
+        for j in self.i_bins:
+            P[j, j] = 1 / PI_SD ** 2
         for j in self.gcol.values():
             P[j, j] = 1 / cfg.fit_sd ** 2
         self.P = P
@@ -206,6 +212,9 @@ class Fit:
             X[:, self.i_pi] = fa - fb
         if self.i_ex is not None:
             X[:, self.i_ex] = f_exp(p["career_a"].to_numpy(), cfg) - f_exp(p["career_b"].to_numpy(), cfg)
+        for j, (lo, hi) in zip(self.i_bins, PEN_BINS):
+            ka, kb = p["k_a"].to_numpy(), p["k_b"].to_numpy()
+            X[:, j] = ((ka >= lo) & (ka <= hi)).astype(float) - ((kb >= lo) & (kb <= hi)).astype(float)
         if self.gcol:
             ga = [self.gcol[k] for k in zip(p["driver_a"], p["org"], p["season"].astype(int))]
             gb = [self.gcol[k] for k in zip(p["driver_b"], p["org"], p["season"].astype(int))]
@@ -230,10 +239,38 @@ class Fit:
                 s2v[k] = max(float(np.sum(w[k] * r[k] ** 2) / k.sum()), 1e-6)
         s2 = float(s2v[~is_race][0]) if (~is_race).any() else float(s2v[0])
         self.beta, self.s2, self.w = beta, s2, w
+        self.is_race, self.s2v = is_race, s2v
         self.cov = linalg.cho_solve(cf, np.eye(n))
         # noise variance of one session's gap (Student-t: nu/(nu-2) sigma^2)
         self.noise_var = s2 * (cfg.nu / (cfg.nu - 2) if cfg.nu > 2 else (3.0 if cfg.nu > 0 else 1.0))
         self.last = ds.groupby("driver")["season"].max().to_dict()
+
+    def gibbs(self, n_iter: int = 3000, burn: int = 500, seed: int = 0) -> np.ndarray:
+        """Posterior draws of the coefficients for the same model, with sigma (per kind of gap) and,
+        for Student-t, the latent per-observation precisions sampled too (scale mixture). Priors
+        on sigma^2: Jeffreys. Returns [n_iter - burn, n_coef]."""
+        rng = np.random.default_rng(seed)
+        X, y, P, nu = self.X, self.y, self.P, self.cfg.nu
+        m = len(y)
+        kinds = [k for k in (~self.is_race, self.is_race) if k.any()]
+        lam = np.ones(m)
+        s2v = self.s2v.copy()
+        beta = self.beta.copy()
+        out = []
+        for it in range(n_iter):
+            prec = lam / s2v
+            A = (X * prec[:, None]).T @ X + P
+            L = linalg.cholesky(A, lower=True)
+            mean = linalg.cho_solve((L, True), (X * prec[:, None]).T @ y)
+            beta = mean + linalg.solve_triangular(L.T, rng.standard_normal(len(mean)), lower=False)
+            r = y - X @ beta
+            if nu > 0:
+                lam = rng.gamma((nu + 1) / 2, 2 / (nu + r ** 2 / s2v))
+            for k in kinds:
+                s2v[k] = float(np.sum(lam[k] * r[k] ** 2)) / (2 * rng.gamma(k.sum() / 2))
+            if it >= burn:
+                out.append(beta.copy())
+        return np.array(out)
 
     @property
     def pi(self) -> tuple[float, float]:
