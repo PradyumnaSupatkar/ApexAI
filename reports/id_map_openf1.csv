@@ -1,0 +1,97 @@
+year,openf1_driver,openf1_team,jolpica_driver,jolpica_constructor,openf1_laps,checked
+2023,ALB,Williams,albon,williams,997,True
+2023,ALO,Aston Martin,alonso,aston_martin,1142,True
+2023,BOT,Alfa Romeo,bottas,alfa,1051,True
+2023,DEV,AlphaTauri,de_vries,alphatauri,481,True
+2023,GAS,Alpine,gasly,alpine,1077,True
+2023,HAM,Mercedes,hamilton,mercedes,1132,True
+2023,HUL,Haas F1 Team,hulkenberg,haas,1066,True
+2023,LAW,AlphaTauri,lawson,alphatauri,229,True
+2023,LEC,Ferrari,leclerc,ferrari,1044,True
+2023,MAG,Haas F1 Team,kevin_magnussen,haas,1005,True
+2023,NOR,McLaren,norris,mclaren,1114,True
+2023,OCO,Alpine,ocon,alpine,970,True
+2023,PER,Red Bull Racing,perez,red_bull,1042,True
+2023,PIA,McLaren,piastri,mclaren,1046,True
+2023,RIC,AlphaTauri,ricciardo,alphatauri,376,True
+2023,RUS,Mercedes,russell,mercedes,1125,True
+2023,SAI,Ferrari,sainz,ferrari,1118,True
+2023,SAR,Williams,sargeant,williams,968,True
+2023,STR,Aston Martin,stroll,aston_martin,1037,True
+2023,TSU,AlphaTauri,tsunoda,alphatauri,1039,True
+2023,VER,Red Bull Racing,max_verstappen,red_bull,1168,True
+2023,ZHO,Alfa Romeo,zhou,alfa,1043,True
+2024,ALB,Williams,albon,williams,1007,True
+2024,ALO,Aston Martin,alonso,aston_martin,1159,True
+2024,BEA,Ferrari,bearman,ferrari,50,True
+2024,BEA,Haas F1 Team,bearman,haas,47,True
+2024,BOT,Kick Sauber,bottas,sauber,1118,True
+2024,COL,Williams,colapinto,williams,349,True
+2024,DOO,Alpine,doohan,alpine,51,True
+2024,GAS,Alpine,gasly,alpine,1060,True
+2024,HAM,Mercedes,hamilton,mercedes,1136,True
+2024,HUL,Haas F1 Team,hulkenberg,haas,1144,True
+2024,LAW,RB,lawson,rb,254,True
+2024,LEC,Ferrari,leclerc,ferrari,1252,True
+2024,MAG,Haas F1 Team,kevin_magnussen,haas,1082,True
+2024,NOR,McLaren,norris,mclaren,1241,True
+2024,OCO,Alpine,ocon,alpine,1040,True
+2024,PER,Red Bull Racing,perez,red_bull,1075,True
+2024,PIA,McLaren,piastri,mclaren,1249,True
+2024,RIC,RB,ricciardo,rb,862,True
+2024,RUS,Mercedes,russell,mercedes,1229,True
+2024,SAI,Ferrari,sainz,ferrari,1195,True
+2024,SAR,Williams,sargeant,williams,626,True
+2024,STR,Aston Martin,stroll,aston_martin,1111,True
+2024,TSU,RB,tsunoda,rb,1026,True
+2024,VER,Red Bull Racing,max_verstappen,red_bull,1196,True
+2024,ZHO,Kick Sauber,zhou,sauber,1040,True
+2025,ALB,Williams,albon,williams,1090,True
+2025,ALO,Aston Martin,alonso,aston_martin,1075,True
+2025,ANT,Mercedes,antonelli,mercedes,1097,True
+2025,BEA,Haas F1 Team,bearman,haas,1153,True
+2025,BOR,Kick Sauber,bortoleto,sauber,1067,True
+2025,COL,Alpine,colapinto,alpine,918,True
+2025,DOO,Alpine,doohan,alpine,213,True
+2025,GAS,Alpine,gasly,alpine,1106,True
+2025,HAD,Racing Bulls,hadjar,rb,1219,True
+2025,HAM,Ferrari,hamilton,ferrari,1170,True
+2025,HUL,Kick Sauber,hulkenberg,sauber,1057,True
+2025,LAW,Racing Bulls,lawson,rb,1053,True
+2025,LAW,Red Bull Racing,lawson,red_bull,53,True
+2025,LEC,Ferrari,leclerc,ferrari,1187,True
+2025,NOR,McLaren,norris,mclaren,1253,True
+2025,OCO,Haas F1 Team,ocon,haas,1183,True
+2025,PIA,McLaren,piastri,mclaren,1204,True
+2025,RUS,Mercedes,russell,mercedes,1198,True
+2025,SAI,Williams,sainz,williams,1083,True
+2025,STR,Aston Martin,stroll,aston_martin,1075,True
+2025,TSU,Racing Bulls,tsunoda,rb,57,True
+2025,TSU,Red Bull Racing,tsunoda,red_bull,1093,True
+2025,VER,Red Bull Racing,max_verstappen,red_bull,1181,True
+2026,ALB,Williams,albon,williams,808,True
+2026,ALO,Aston Martin,alonso,aston_martin,748,True
+2026,ANT,Mercedes,antonelli,mercedes,1070,True
+2026,BEA,Haas F1 Team,bearman,haas,895,True
+2026,BOR,Audi,bortoleto,audi,910,True
+2026,BOT,Cadillac,bottas,cadillac,682,True
+2026,CAM,Haas F1 Team,rafael_camara,haas,176,True
+2026,COL,Alpine,colapinto,alpine,955,True
+2026,GAS,Alpine,gasly,alpine,969,True
+2026,HAD,Red Bull Racing,hadjar,red_bull,832,True
+2026,HAM,Ferrari,hamilton,ferrari,1029,True
+2026,HIR,Haas F1 Team,ryo_hirakawa,haas,55,True
+2026,HUL,Audi,hulkenberg,audi,901,True
+2026,LAW,Racing Bulls,lawson,rb,852,True
+2026,LAW,Red Bull Racing,lawson,red_bull,149,True
+2026,LEC,Ferrari,leclerc,ferrari,1037,True
+2026,LIN,Racing Bulls,arvid_lindblad,rb,842,True
+2026,NOR,McLaren,norris,mclaren,996,True
+2026,OCO,Haas F1 Team,ocon,haas,761,True
+2026,PER,Cadillac,perez,cadillac,825,True
+2026,PIA,McLaren,piastri,mclaren,972,True
+2026,RUS,Mercedes,russell,mercedes,1000,True
+2026,SAI,Williams,sainz,williams,935,True
+2026,STR,Aston Martin,stroll,aston_martin,565,True
+2026,TSU,Racing Bulls,tsunoda,rb,141,True
+2026,VER,Red Bull Racing,max_verstappen,red_bull,1020,True

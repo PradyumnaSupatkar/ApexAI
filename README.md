@@ -380,6 +380,53 @@ averaging. The shrink rule (runs 4 and 5) brings the model level with car_only, 
 label still adds nothing. The next phase splits the problem: pace from decades of teammate
 comparisons in lap-time data, style from telemetry.
 
+## v3: separating the driver from the car (in progress)
+
+Plan: pace (how fast a driver is, apart from the car) from decades of teammate comparisons in
+lap-time data; style (braking, throttle) from the 2023+ telemetry. Held-out runs are
+pre-registered in `reports/selection_*.txt` and all reported, as above.
+
+### Phase A: historical data (11 Dec 2026)
+
+**Source.** Jolpica F1 (https://github.com/jolpica/jolpica-f1), the community successor to the
+Ergast API. Terms (checked 11 Dec 2026): free for non-commercial use; the data is licensed
+CC BY-NC-SA 4.0; reselling or repackaging it is not allowed. The bulk comes from Jolpica's free
+database dump (14 days delayed, CSV, SHA-256 checked); the two 2026 rounds it lacks come from the
+API (limit 500 requests/hour, custom User-Agent, no key). Raw data stays in `data/` and is never
+committed or published; only derived results are. Credit: historical results and lap times from
+Jolpica F1, CC BY-NC-SA 4.0.
+
+**Coverage.**
+- Race results and lap times: every race 1996–2026 (591 races). Pit stops from 2011.
+- Qualifying times: complete from 2003. In 1996–2002 the source has only 1–10 rounds per season.
+- Qualifying formats differ: 1996–2002 one open hour on low fuel; 2003–2005 one lap on race fuel;
+  2006–2009 knockout with Q3 on race fuel; 2010 onwards knockout on low fuel.
+
+**Tables** (`history.py` → `data/history/`, summary in `reports/history.txt`):
+- **Qualifying:** best time per segment. Teammates are compared in the latest segment both
+  reached, never in Q3 in 2006–2009 (race fuel). Gaps above 5% are flagged (1% of pairs), not
+  dropped.
+- **Race pace:** median clean lap per driver and race. Dropped: lap 1, pit-in and pit-out laps
+  (from 2011; earlier only the next rule catches them), laps over 107% of the driver's median, and
+  drivers with fewer than 10 clean laps or a mechanical retirement.
+- **Status:** finished, mechanical, other (accident, collision, ...) or did not start.
+- **Probably wet:** the pole time against the same circuit two seasons either side, net of
+  season-wide changes. 32 of 508 qualifying sessions are flagged; the top of the list matches
+  known wet sessions (Istanbul 2020, Styria 2020, Interlagos 2013 and 2024). Layout changes can
+  also trip it (Bahrain 2010).
+- **Moves:** a stint is a run of races with one team, where team means the organisation, so
+  renames such as Toro Rosso → AlphaTauri → RB are one team. A move is a new stint after the
+  driver's first F1 race. That covers changes between seasons, mid-season swaps and returns to an
+  old team (Hülkenberg to Sauber in 2025). Usable moves for a qualifying backtest (at least 3
+  sessions against the new teammate, and earlier qualifying data):
+  - 1996–2009: 63;
+  - 2010–2024: 75;
+  - 2025–2026: 13.
+
+**ID map:** `reports/id_map_openf1.csv` maps the 96 OpenF1 driver-team-years of 2023–2026 to
+Jolpica driver and constructor ids (`id_map.py`). Teams are mapped by hand, and every row is
+confirmed by a race entry.
+
 ### 3D viewer
 
 `viewer/` is a static three.js page: the track built from real x/y/z, up to four laps racing as
@@ -452,6 +499,9 @@ Code and data are licensed separately.
 | `build_showcase.py`, `docs/` | Static showcase site for GitHub Pages |
 | `demo_script.md` | Script for a 1–2 minute demo video |
 | `export_viewer.py`, `viewer/` | 3D viewer and its data export |
+| `jolpica.py` | Rate-limited, cached Jolpica F1 API client (tops up rounds missing from the dump) |
+| `history.py` | Phase A tables from the Jolpica dump: qualifying, race pace, status, wet flags, moves |
+| `id_map.py` | Jolpica ↔ OpenF1 identifiers for 2023–2026 → `reports/id_map_openf1.csv` |
 | `cpu_guard.py` | Keeps scripts on the CPU unless run with `--device cuda` |
 | `test_*.py` | CPU tests |
 | `v1/` | The v1 Streamlit app |
@@ -497,4 +547,5 @@ Shrink rule (alpha on validation from the saved samples, then runs 4 and 5):
 | Model v2 tested once | done: +0.16 s behind car_only; no driver effect on test |
 | Shrink rule (alpha from validation); run 4 (test, after-the-fact), run 5 (quarantine) | done: matches car_only in both; the driver label adds nothing; quarantine spent |
 | 3D viewer, showcase site, figures, demo-video script | done |
-| Driver vs car from historical lap times (phases A-D) | in progress |
+| Phase A: historical data (Jolpica), tables, ID map | done |
+| Phase B: teammate-network pace model, rolling backtest | next |
