@@ -427,6 +427,64 @@ Jolpica F1, CC BY-NC-SA 4.0.
 Jolpica driver and constructor ids (`id_map.py`). Teams are mapped by hand, and every row is
 confirmed by a race entry.
 
+### Phase B: the teammate network (12 Dec 2026)
+
+**Question.** Teams change drivers often enough that, over 30 years, almost every driver has been
+compared with several teammates. Does that network of comparisons predict how a driver will fare
+against a **new** teammate after a move, better than assuming they are equally fast? That
+"zero gap" assumption is car_only's assumption in the ghost-lap work.
+
+**Model** (`network.py`). For each qualifying session, the gap between two teammates in the
+latest segment both reached, in percent. The car and the track state cancel within a team. The
+gap is modelled as:
+- the difference of the two drivers' pace, each a random walk across seasons;
+- plus a **new-team penalty** that fades with races done in the new team;
+- plus Student-t noise.
+
+It is fitted by reweighted least squares. A Gibbs sampler draws the full posterior for the final
+fit.
+
+**Evaluation, fixed in advance** (`reports/selection_network.txt`, `selection_network_race.txt`).
+A rolling backtest: to predict season Y, fit only on seasons before Y. The units are drivers who
+moved team, paired with their new teammate; both need earlier data, and they need at least 3
+sessions together. The score is the error of the predicted season-mean gap against zero-gap and a
+one-step chain baseline. Settings were chosen on 1997–2009 (development: 2,304 settings, then one
+pre-registered amendment). 2010–2024 (test) and 2025–2026 (telemetry era) were each run once.
+
+| Network minus zero-gap (error in % of lap time) | Qualifying | Race pace |
+|---|---|---|
+| Development 1997–2009, nested estimate | +0.028 [−0.047, +0.103] (45 moves) | −0.027 [−0.090, +0.038] (48) |
+| **Test 2010–2024** | **−0.013 [−0.056, +0.031]** (53) | **+0.008 [−0.039, +0.055]** (51) |
+| Telemetry era 2025–2026 | −0.009 [−0.198, +0.156] (8) | −0.165 [−0.363, +0.023] (7) |
+| Test, minus the one-step chain | −0.191 [−0.272, −0.113] | −0.235 [−0.377, −0.108] |
+
+**Reading.**
+- **Zero gap:** by the pre-registered wording, the network **matches zero-gap** everywhere. Its
+  predictions carry real signal (correlation 0.33 with the actual gaps on test). But movers end
+  up very close to their new teammates (mean absolute season gap 0.29%), and the predictable
+  part is small next to that.
+- **Chain baseline:** the network clearly **beats** the naive one-step chain. A careful network
+  is better than a naive comparison, but not better than "equal".
+- **Interval coverage:** the 80% intervals cover 70–78% of moves, slightly too narrow.
+
+![New-team penalty](figures/new_team_penalty.png)
+
+**The new-team penalty is real, small and short.** Over 1996–2026 a mover qualifies 0.125%
+[0.052, 0.197] slower than his settled pace at his first race with a new team. That is about
+0.11 s on a 90 s lap. It fades with an e-folding time of about 4 races; the free per-race
+estimates above follow the same curve. Over a season it averages about 0.02 s, so it **does not
+explain** v2's 0.27 s fast bias on the 2025 transfers (hypothesis 1 of the plan). The bias must
+come from elsewhere, for example the driver embedding carrying the old car (hypothesis 2, which
+the driver-label ablation supports).
+
+![Driver effects](figures/driver_effects.png)
+
+**Driver effects** for the 2026 grid, as model estimates of qualifying pace relative to the
+average of these drivers, with intervals. They rank drivers plausibly. Most intervals overlap,
+and the network test above shows how little they add when predicting a new pairing. They are
+estimates, not verdicts. The teammate graph is one connected component for 1996–2009, and for
+1996–2026 apart from one isolated pair (`reports/network_final.txt`).
+
 ### 3D viewer
 
 `viewer/` is a static three.js page: the track built from real x/y/z, up to four laps racing as
@@ -501,6 +559,9 @@ Code and data are licensed separately.
 | `export_viewer.py`, `viewer/` | 3D viewer and its data export |
 | `jolpica.py` | Rate-limited, cached Jolpica F1 API client (tops up rounds missing from the dump) |
 | `history.py` | Phase A tables from the Jolpica dump: qualifying, race pace, status, wet flags, moves |
+| `network.py` | Phase B teammate-network model (MAP + Gibbs) and rolling backtest |
+| `network_grid.py` | Development-era grids in parallel, nested selection → `reports/network_dev*.txt` |
+| `network_figures.py` | Final fit, `figures/driver_effects.png`, `figures/new_team_penalty.png` |
 | `id_map.py` | Jolpica ↔ OpenF1 identifiers for 2023–2026 → `reports/id_map_openf1.csv` |
 | `cpu_guard.py` | Keeps scripts on the CPU unless run with `--device cuda` |
 | `test_*.py` | CPU tests |
@@ -548,4 +609,4 @@ Shrink rule (alpha on validation from the saved samples, then runs 4 and 5):
 | Shrink rule (alpha from validation); run 4 (test, after-the-fact), run 5 (quarantine) | done: matches car_only in both; the driver label adds nothing; quarantine spent |
 | 3D viewer, showcase site, figures, demo-video script | done |
 | Phase A: historical data (Jolpica), tables, ID map | done |
-| Phase B: teammate-network pace model, rolling backtest | next |
+| Phase B: teammate-network pace model, rolling backtest | done: matches zero-gap on test (qualifying and race); penalty +0.125% at the first race |

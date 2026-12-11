@@ -34,6 +34,16 @@ QUARANTINE_PAIRS = [("HAM", "Ferrari", 2026), ("SAI", "Williams", 2026),
                     ("OCO", "Haas F1 Team", 2026), ("HUL", "Audi", 2026)]
 # The old team of each test driver in 2024, and the 2025 teammate in the new car (for baselines).
 OLD_TEAM = {"HAM": "Mercedes", "SAI": "Ferrari", "OCO": "Alpine", "HUL": "Haas F1 Team"}
+# Phase C (PROMPT-driver-vs-car.md): a fresh held-out set of 2026 moves, and a validation set of
+# held-out training-era moves that copies the test condition (driver-car pairs never trained on).
+# Mid-season returns whose laps mix pre- and post-move stints (Lawson at Racing Bulls 2025/2026)
+# are left out of both, as are stints of under 5 sessions.
+TEST2026_PAIRS = [("BOT", "Cadillac", 2026), ("PER", "Cadillac", 2026), ("HAD", "Red Bull Racing", 2026),
+                  ("LAW", "Red Bull Racing", 2026), ("TSU", "Racing Bulls", 2026)]
+VALC_PAIRS = [("ALO", "Aston Martin", 2023), ("GAS", "Alpine", 2023), ("HUL", "Haas F1 Team", 2023),
+              ("RIC", "AlphaTauri", 2023), ("COL", "Alpine", 2025), ("TSU", "Red Bull Racing", 2025)]
+OUT_C = os.path.join(ROOT, "data", "splits", "laps_c.csv")
+VOCAB_C = os.path.join(ROOT, "data", "splits", "vocab_c.json")
 VAL_FRACTION = 0.12
 SEED = 0
 
@@ -119,7 +129,33 @@ def report(d: pd.DataFrame) -> str:
     return out.getvalue()
 
 
+def phase_c():
+    """Phase C index: the phase B/v2 index with the validation and test moves taken out of train
+    (and of val), as 'valc' and 'test2026'. Vocabularies from the remaining train laps."""
+    d = pd.read_csv(OUT)
+    d.loc[pair_mask(d, VALC_PAIRS) & d["split"].isin(["train", "val"]), "split"] = "valc"
+    d.loc[pair_mask(d, TEST2026_PAIRS) & d["split"].isin(["train", "val"]), "split"] = "test2026"
+    train = d[d["split"] == "train"]
+    for drv, team, yr in VALC_PAIRS + TEST2026_PAIRS:
+        assert not ((train["driver"] == drv) & (train["team"] == team) & (train["year"] == yr)).any()
+    d.to_csv(OUT_C, index=False)
+    import data
+    data.save_vocabs(data.build_vocabs(train.reset_index(drop=True)), VOCAB_C)
+    s = d.groupby("split").agg(laps=("row", "size"), sessions=("tag", "nunique"), drivers=("driver", "nunique"))
+    text = "Phase C splits (data/splits/laps_c.csv)\n\n" + s.to_string() + "\n\n"
+    for name, pairs in (("valc", VALC_PAIRS), ("test2026", TEST2026_PAIRS)):
+        for drv, team, yr in pairs:
+            g = d[(d["split"] == name) & (d["driver"] == drv) & (d["team"] == team) & (d["year"] == yr)]
+            text += f"  {name:8s} {drv} x {team} {yr}: {len(g):5,} laps, {g['tag'].nunique()} sessions\n"
+    with open(os.path.join(ROOT, "reports", "splits_c.txt"), "w", encoding="utf-8") as f:
+        f.write(text)
+    print(text)
+
+
 def main():
+    import sys
+    if "--phase-c" in sys.argv:
+        return phase_c()
     d = make_splits(load_index())
     check(d)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)

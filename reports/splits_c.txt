@@ -1,0 +1,22 @@
+Phase C splits (data/splits/laps_c.csv)
+
+             laps  sessions  drivers
+split                               
+quarantine   3626        45        4
+test         4493        46        4
+test2026     2629        45        5
+train       60489       156       31
+val          9870        24       29
+valc         5672        85        6
+
+  valc     ALO x Aston Martin 2023: 1,142 laps, 43 sessions
+  valc     GAS x Alpine 2023: 1,077 laps, 40 sessions
+  valc     HUL x Haas F1 Team 2023: 1,066 laps, 42 sessions
+  valc     RIC x AlphaTauri 2023:   376 laps, 13 sessions
+  valc     COL x Alpine 2025:   918 laps, 33 sessions
+  valc     TSU x Red Bull Racing 2025: 1,093 laps, 40 sessions
+  test2026 BOT x Cadillac 2026:   682 laps, 43 sessions
+  test2026 PER x Cadillac 2026:   825 laps, 45 sessions
+  test2026 HAD x Red Bull Racing 2026:   832 laps, 38 sessions
+  test2026 LAW x Red Bull Racing 2026:   149 laps, 6 sessions
+  test2026 TSU x Racing Bulls 2026:   141 laps, 6 sessions

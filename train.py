@@ -166,6 +166,8 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--warmup", type=int, default=1000)
     ap.add_argument("--val-laps", type=int, default=2048, help="fixed validation subset (0 = none)")
+    ap.add_argument("--index", default=data.INDEX, help="lap index (phase C: data/splits/laps_c.csv)")
+    ap.add_argument("--vocab", default=data.VOCAB, help="vocabularies (phase C: data/splits/vocab_c.json)")
     ap.add_argument("--anchor", action="store_true", help="session anchor model: teammate reference lap as input")
     ap.add_argument("--residual", action="store_true", help="anchor: predict lap minus reference")
     ap.add_argument("--ref-meta", action="store_true", help="anchor: reference metadata (lap numbers, tyres) as inputs")
@@ -177,8 +179,8 @@ def main():
     torch.manual_seed(a.seed)
     os.makedirs(a.out, exist_ok=True)
 
-    vocabs = data.load_vocabs()
-    idx = data.load_split("train")
+    vocabs = data.load_vocabs(a.vocab)
+    idx = data.load_split("train", a.index)
     if a.anchor:
         ds = anchor.AnchorDataset(idx, vocabs, fixed=bool(a.overfit), seed=a.seed, wide=a.wide).restrict(a.overfit, a.seed)
     else:
@@ -209,7 +211,7 @@ def main():
     mean, std = mean.to(dev), std.to(dev)
     val = None
     if a.val_laps and not a.overfit:
-        vi = data.load_split("val")
+        vi = data.load_split("val", a.index)
         if a.anchor:
             val = anchor.AnchorDataset(vi, vocabs, fixed=True).restrict(a.val_laps, 0)
         else:
