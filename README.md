@@ -465,7 +465,8 @@ pre-registered amendment). 2010–2024 (test) and 2025–2026 (telemetry era) we
   part is small next to that.
 - **Chain baseline:** the network clearly **beats** the naive one-step chain. A careful network
   is better than a naive comparison, but not better than "equal".
-- **Interval coverage:** the 80% intervals cover 70–78% of moves, slightly too narrow.
+- **Interval coverage:** the 80% intervals cover 70% (qualifying) and 78% (race) of test moves, and 50% and 71% in the
+  small telemetry era: too narrow.
 
 ![New-team penalty](figures/new_team_penalty.png)
 
@@ -498,8 +499,9 @@ predicts pace but has no shape. Phase C combines the two:
 - The v2 recipe was retrained without two new held-out sets (`splits.py`): **valc**, 6 moves from
   2023/2025, for development, and **test2026**, 5 pairs of 2026 moves, run once.
 - The style judge was retrained the same way.
-- Everything was fixed in `reports/selection_phase_c.txt` before sampling. The valc outcome was
-  recorded there before the test run.
+- The method was fixed in `reports/selection_phase_c.txt` before the full valc run, and the valc
+  outcome was recorded there before the test run. One design change came earlier, after a 6-case
+  smoke test on valc whose output I had seen (see the correction in that file).
 
 | netscale minus car_only (95% CI) | lap time (s) | braking point (m) | apex speed (km/h) |
 |---|---|---|---|
@@ -524,7 +526,7 @@ predicts pace but has no shape. Phase C combines the two:
 
 **Conclusion of v3.** Over 30 years of teammate data and two generative attempts, a driver's
 pace with a new team is predicted about as well by "as fast as the new teammate" as by any model
-here. The new-team penalty is real but small (about 0.1 s at the first race, gone after about 4).
+here. The new-team penalty is real but small (about 0.1 s at the first race, down to about a third of that after 4 races and near zero by 10).
 The best ghost lap combines the network's pace with the model's shape. It matches the teammate's
 lap on time and beats it on braking points, but that braking gain is consistent with averaging,
 not demonstrably the driver's own braking.

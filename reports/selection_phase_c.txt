@@ -46,3 +46,12 @@ test2026 next, once, settings as above.
 Outcome on test2026 (run once, reports/model_eval_test2026_c.txt): netscale minus car_only: lap time
 -0.00 s [-0.07, +0.07] matches; braking point -6.1 m [-9.4, -3.1] beats; apex speed +0.37 km/h
 [+0.14, +0.60] loses. Against car_only_mean: -0.13 s, -2.5 m [-5.6, +0.4], -0.32 km/h [-1.18, +0.33].
+
+Correction (added after the test2026 run). The opening paragraph says the smoke test's numbers were
+not looked at for choices. That is wrong. The smoke test (6 valc cases, all ALO 2023, old v2
+checkpoint, which had trained on those laps) was run twice and its metrics were printed and seen.
+The first run showed the original netscale (the model's change scaled by a fitted alpha) taking
+negative alphas (median -0.22), which inverts the model's shape; netscale was then changed to the
+uniform re-timing used here. The reason was the sign flip, not the scores, but the choice was made
+after seeing valc output. No test2026 case was sampled before the single registered run, so the
+test2026 result is unaffected; the valc result is development only, as stated.
